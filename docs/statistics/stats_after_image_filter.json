@@ -1,0 +1,9 @@
+{
+  "num_items": 8844,
+  "num_train_examples": 90049,
+  "num_val_examples": 25356,
+  "num_test_examples": 11809,
+  "avg_train_input_len": 1.2937067596530778,
+  "avg_val_input_len": 1.2830493768733238,
+  "avg_test_input_len": 1.2460834956389195
+}
