@@ -1,91 +1,110 @@
-# Multimodal session-based recommendation
+# Multimodal Session-Based Recommendation
 
-**What can a recommender learn from a single product?** In my Grocery test split, 9,644 of 11,809 examples (81.7%) give the model just one item before it has to rank the next one. I studied how much product text, images and price help in these short sessions.
+I built a next-item recommender for Amazon Grocery. In **81.7% of test examples**, the model sees just one product before it has to rank the next one. I wanted to know which information helps most when the interaction history is that short.
 
-I built a dataset from Amazon reviews, adapted [MMSBR](https://github.com/Zhang-xiaokun/MMSBR) to it and integrated a trained checkpoint into a Streamlit prototype. Each session groups one reviewer's activity on one day. The prediction target is the last reviewed item, so the study measures a proxy for shopping behavior.
+I reconstructed sessions from reviews, encoded product text and images, implemented alternative ways to combine item and content scores, and connected a trained checkpoint to a Streamlit catalog. In the ablation study, removing text had the largest effect on MRR@10.
 
-| Products | Next-item examples | Hit@10 | MRR@10 | nDCG@10 |
+| Catalog | Next-item examples | Hit@10 | MRR@10 | nDCG@10 |
 | ---: | ---: | ---: | ---: | ---: |
-| 8,844 | 127,214 | 43.36% | 38.10% | 39.40% |
+| 8,844 products | 127,214 | 43.36% | 38.10% | 39.40% |
 
-These are historical late-fusion scores at epoch index 6. The script selected checkpoints on test scores, and the last test batch repeated 95 examples. See the [evaluation audit](docs/methodology.md) for how these choices limit interpretation.
+Scores come from the same late-fusion epoch. The experiment used test-based checkpoint selection. [Evaluation details and limitations](docs/methodology.md)
 
-[Results and original figures](results/README.md) · [Dataset construction](docs/dataset_construction.md) · [Model and evaluation](docs/methodology.md) · [Demo checks](docs/prototype.md)
+## Code
 
-## What I built
+| Start here | What to look for |
+| --- | --- |
+| [Catalog preparation](grocery/catalog.py) | Parse prices and metadata, validate images and derive price levels. |
+| [Session construction](grocery/sessions.py) | Group dated events, filter rare items, split by time and keep targets aligned when remapping IDs. |
+| [Feature extraction](grocery/features.py) | Batch CLIP inference, preserve product order and reduce each modality to 128 dimensions. |
+| [PyTorch fusion](grocery/fusion.py) | Compare weighted feature fusion with a learned combination of two candidate score matrices. |
+| [Inference](predict.py) · [Streamlit UI](app.py) | Load a checkpoint, map the current session to tensors, exclude seen items and display ranked products. |
 
-- **Data pipeline.** I filtered 5,074,160 review records, built sessions, split them by time and aligned the product IDs across the interaction sequences, feature matrices and demo catalog.
-- **Multimodal features.** I encoded product text with Sentence-BERT and images with CLIP. I reduced each embedding to 128 dimensions with PCA and prepared discrete price levels for the model.
-- **Experiments.** I adapted the existing PyTorch implementation, examined fusion strategies and measured how rankings changed when I removed one modality at a time.
-- **Prototype.** I connected the catalog, session controls and model in Streamlit so that a user can add items, filter previously seen products and inspect the next recommendations.
+The [public tests](tests/) exercise the data and fusion code offline. The original app and inference files are available for code review. Running the full prototype also requires the local model implementation, checkpoint and product assets. [Prototype setup and verification](docs/prototype.md)
 
-## Which signals mattered?
+### Run the checks
 
-In a separate experiment without late fusion, **removing text reduced MRR@10 by 0.66 percentage points**. Removing images reduced it by 0.14 points and removing price by 0.05. Each difference uses the full model in this experiment as the reference.
+Use Python 3.12 in a fresh virtual environment. On CPU-only Linux, install the PyTorch CPU wheel first.
 
-| Configuration | MRR@10 | nDCG@10 | MRR@20 | nDCG@20 |
-| --- | ---: | ---: | ---: | ---: |
-| Full model | **37.50** | **38.65** | **37.59** | **39.00** |
-| Without text | 36.84 | 38.12 | 36.92 | 38.43 |
-| Without images | 37.36 | 38.51 | 37.45 | 38.84 |
-| Without price | 37.45 | 38.64 | 37.54 | 38.95 |
+```bash
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
 
-![Original ablation chart comparing MRR and nDCG at ranks 10 and 20](results/figures/ablation_comparison.png)
+The tests use small fixtures, so they need no Amazon files or pretrained weights. One [end-to-end data test](tests/test_pipeline.py) starts with gzipped records and checks which product becomes the target. The [feature tests](tests/test_features.py) check batch order, projection dimensions and the weights assigned to the two score branches.
 
-One reason to be cautious about the small price difference is the encoding. In the final catalog, 84.1% of products fall into just the first three price levels. A useful follow-up would be to compare alternative price bins on a validation split. The study did not measure variation across random seeds.
+## From reviews to sessions
+
+I processed 5,074,160 reviews and grouped events by reviewer and calendar day. Each sequence supplies one target, the last reviewed product. This approximates shopping sessions using review activity. The dataset contains no browsing logs.
+
+I split the sessions by time, excluded unseen items from validation and test, then checked image availability. Of 16,649 training-catalog products, 8,844 had usable images. If a target lacked an image, I dropped the example to avoid changing what the model had to predict.
+
+| Split | Train | Validation | Test |
+| --- | ---: | ---: | ---: |
+| Examples | 90,049 | 25,356 | 11,809 |
+| Single-item prefixes | 71,275 | 20,412 | 9,644 |
 
 <details>
-<summary>How the ablation runs changed over 15 epochs</summary>
+<summary>Filtering stages and feature similarities</summary>
 
-![MRR at 10 rises rapidly in the first few epochs and then fluctuates within a narrow range](results/figures/mrr_by_epoch.png)
+![Session counts followed by the final example counts](results/figures/data_preprocessing.png)
 
-The curves are close after the first few epochs. The [original table](results/ablation_reported.csv) gives the exact differences.
+The first three bars count sessions. The last three count next-item examples after filtering.
+
+![Cosine similarities for five query products and eight candidates](results/figures/similarity_heatmap.png)
+
+The same candidates are close to the first query but much less similar to the second. Ranking also depends on session context and price.
 
 </details>
 
-## How the model ranks products
+[Dataset construction](docs/dataset_construction.md) · [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/)
 
-![Thesis diagram of the item ID, text and image, and price branches feeding next-item ranking](results/figures/architecture.png)
+## Model
 
-The architecture builds on the work of Zhang et al. A Transformer combines text and image features, while a separate branch learns from product IDs. The model pools the observed items into a session representation and uses Gaussian embeddings and Wasserstein attention to represent price preferences.
+![Item history, text and image, and price branches of the recommendation model](results/figures/architecture.png)
 
-The diagram shows the conceptual design. In the [late-fusion implementation](docs/methodology.md), two learned weights combine the ID and content scores. A price-dependent term then adjusts the combined score.
+The text encoder produces 384-dimensional vectors and CLIP produces 512-dimensional image vectors. I used separate PCA projections to reduce each to 128 dimensions. A Transformer combines product content, while a separate branch learns from item IDs.
 
-| Late fusion, epoch index 6 | Hit@K | MRR@K | nDCG@K |
+In late fusion, each branch scores all candidates. Two learned weights combine those scores before a price-dependent adjustment. The figure shows the conceptual design. [Implementation details and research credits](docs/methodology.md) explain how the scoring code differs from the diagram.
+
+## Results
+
+### Late fusion
+
+| Epoch index 6 | Hit@K | MRR@K | nDCG@K |
 | --- | ---: | ---: | ---: |
 | K = 10 | 43.36% | 38.10% | 39.40% |
 | K = 20 | 44.48% | 38.18% | 39.68% |
 
-Extending the list from 10 to 20 added **1.12 percentage points** to the hit rate and just **0.08 points** to MRR. Those additional hits occur lower in the ranking, where reciprocal rank gives them less weight. [All 15 epochs](results/late_fusion_epoch_metrics.csv) are available at the original precision.
+Doubling the list length added **1.12 percentage points** to Hit@K and **0.08 points** to MRR. The extra hits occurred further down the list, where reciprocal rank gives them less weight. [Full epoch log](results/late_fusion_epoch_metrics.csv)
 
-## Building the Grocery split
+### Which signals mattered?
 
-I grouped reviews by reviewer and day, removed short sessions and rare items, then split sessions chronologically. I excluded unseen products from validation and test. Image validation retained 8,844 of 16,649 training-catalog products (53.1%). The results therefore describe the subset with usable images.
+This was a separate experiment without late fusion. All changes below use its full model as the reference.
 
-| Split | Training | Validation | Test | Total |
-| --- | ---: | ---: | ---: | ---: |
-| Next-item examples | 90,049 | 25,356 | 11,809 | **127,214** |
+| Configuration | MRR@10 | Change in points | nDCG@10 |
+| --- | ---: | ---: | ---: |
+| Full model | **37.50%** | — | **38.65%** |
+| Without text | 36.84% | −0.66 | 38.12% |
+| Without images | 37.36% | −0.14 | 38.51% |
+| Without price | 37.45% | −0.05 | 38.64% |
+
+![MRR and nDCG at 10 and 20 for four modality configurations](results/figures/ablation_comparison.png)
+
+Text removal produced the largest drop. The price difference was small, but 84.1% of products occupied just the first three price levels. A useful follow-up would compare alternative price bins on the validation split.
 
 <details>
-<summary>Inspect the filtering stages and product similarities</summary>
+<summary>MRR@10 over 15 epochs</summary>
 
-![Session counts before and after filtering followed by example counts for each split](results/figures/data_preprocessing.png)
+![The four ablation curves rise quickly and converge to a narrow range](results/figures/mrr_by_epoch.png)
 
-The first three bars count sessions. The last three count examples after filtering.
-
-![Five query products and eight candidates with their pairwise cosine similarities](results/figures/similarity_heatmap.png)
-
-The same candidates are close to the first query and much less similar to the second. This illustrates the feature space. Ranking also depends on the session and price.
+The curves cross several times. No repeated-seed confidence intervals are available.
 
 </details>
 
-## Streamlit prototype
+### Evaluation limits
 
-The local demo returned five ranked products for each of its five built-in sessions. I also checked product selection, session updates and changing the list length. The demo uses the baseline output interface. The checkpoint's link to the reported late-fusion epoch is unverified.
+The original script selected checkpoints on test scores. Its last batch repeated 95 of the 11,809 test examples. The tables preserve the logged values, and the prototype checkpoint has no verified link to epoch 6.
 
-This repository contains the research write-up, aggregate results and original charts. The runtime, notebooks, weights, product metadata and photos remain private. See [prototype verification](docs/prototype.md) for the tested environment and [evaluation notes](docs/methodology.md) for the limitations of the experiment.
-
-## References
-
-- X. Zhang et al., [Beyond Co-Occurrence: Multi-Modal Session-Based Recommendation](https://doi.org/10.1109/TKDE.2023.3309995), IEEE Transactions on Knowledge and Data Engineering. [Authors' implementation](https://github.com/Zhang-xiaokun/MMSBR).
-- J. Ni, J. Li and J. McAuley, [Justifying Recommendations using Distantly-Labeled Reviews and Fine-Grained Aspects](https://aclanthology.org/D19-1018/), EMNLP-IJCNLP 2019. [Amazon Review Data (2018), Grocery and Gourmet Food](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/).
+[Full results and nine figures](results/README.md) · [Methodology and sources](docs/methodology.md) · [Local demo checks](docs/prototype.md)

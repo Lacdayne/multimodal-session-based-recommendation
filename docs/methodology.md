@@ -4,7 +4,7 @@
 
 ## From item features to a ranking
 
-I adapted the [MMSBR research implementation](https://github.com/Zhang-xiaokun/MMSBR) to a custom Grocery catalog. Zhang et al. introduced the underlying multimodal framework. My work covered building and aligning the dataset, adapting the implementation, investigating fusion and ablations, and connecting a trained model to the catalog interface.
+My experiments compare two places to combine signals. [Early fusion](../grocery/fusion.py) weights projected text, image and price features before session encoding. Late fusion combines scores after the item ID and content branches have each scored candidates.
 
 1. **Content.** Separate projections turn image and text features into tokens. A multimodal Transformer exchanges information between the two sets through learned tokens. A contrastive objective supplements next-item cross-entropy.
 2. **Session interest.** Gated attention pools item representations over the observed prefix. The late-fusion path computes two session vectors, one from item IDs and one from content.
@@ -50,3 +50,12 @@ For example, a target at rank 4 contributes 1 to Hit@10 and 0.25 to MRR@10. Incr
 - **Comparisons.** The [literature table](../results/literature_comparison_reported.csv) lists previously reported values. Its baseline splits, preprocessing and evaluation protocols have not been matched to this dataset.
 
 A stronger follow-up would select checkpoints using validation only, evaluate once on a non-overlapping test pass and repeat the ablations across multiple seeds. No such rerun is included here.
+
+## Code provenance and research credits
+
+The public [catalog](../grocery/catalog.py), [session](../grocery/sessions.py) and [feature](../grocery/features.py) modules extract code from the original Grocery preprocessing notebook. Notebook-level statements have function boundaries and return values for independent use. The [fusion module](../grocery/fusion.py) isolates the project's early and late fusion calculations in a small testable wrapper. These exports and the [tests](../tests/) were packaged after the experiments. The [app](../app.py) and [inference file](../predict.py) retain their original source.
+
+The research started from the [implementation by Zhang et al.](https://github.com/Zhang-xiaokun/MMSBR/tree/b640ff4232ae7aa4fddc68a7077caf37c995e09b). The full local model retains their multimodal encoder components, contrastive objective and Wasserstein distance routine. The Grocery reconstruction, fusion experiments and application integration are the focus of this repository. The public exports omit the shared training and model files.
+
+- X. Zhang et al., [Beyond Co-Occurrence: Multi-Modal Session-Based Recommendation](https://doi.org/10.1109/TKDE.2023.3309995), IEEE Transactions on Knowledge and Data Engineering, 2024.
+- J. Ni, J. Li and J. McAuley, [Justifying Recommendations using Distantly-Labeled Reviews and Fine-Grained Aspects](https://aclanthology.org/D19-1018/), EMNLP-IJCNLP 2019. [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/).

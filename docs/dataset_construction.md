@@ -4,6 +4,8 @@
 
 The input was the Grocery and Gourmet Food category of [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/). I joined review events to product metadata by product ID. The review text itself was not a model input. Text features came from the product catalog.
 
+[Catalog code](../grocery/catalog.py) · [Session code](../grocery/sessions.py) · [Feature code](../grocery/features.py)
+
 ## Selection and ordering
 
 | Stage | Count | What survives |
@@ -49,6 +51,12 @@ Only 53.1% of the initial training catalog passed the image requirement. The eva
 The model receives price levels, so the distribution of the normalized continuous feature alone cannot explain the price ablation. Of 8,844 products, 7,437 map to levels 1–3. Only 24 distinct non-padding price levels occur.
 
 Each of the four runtime feature matrices contains 8,844 rows of 128 finite `float32` values. An intermediate notebook cell saved concatenated matrices with a padding row and 256 columns. The archived runtime matrices differ from that intermediate export. Their full conversion history is incomplete.
+
+### Using the feature functions
+
+The text function accepts a loaded SentenceTransformer and sorts metadata by item ID. Pass image paths in the same order to the CLIP function along with a loaded model and processor. The original image function defaults to CUDA. Select `device="cpu"` on a CPU host. It uses a blank fallback for unreadable files, which is why the data pipeline validates images before encoding.
+
+The PCA step expects at least 128 rows and 128 columns per modality. The public tests use small stand-ins for the two encoder APIs and run PCA on generated test matrices. Actual extraction also requires the external `sentence-transformers` and `transformers` packages and their model weights.
 
 ## Evidence
 

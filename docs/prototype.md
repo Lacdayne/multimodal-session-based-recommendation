@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Model](methodology.md) · [Results](../results/README.md)
 
+[Streamlit source](../app.py) · [Inference code](../predict.py) · [Public tests](../tests/)
+
 The prototype connects a product catalog to a PyTorch ranking model. Opening a product provides a one-item context when the session is empty. Adding products extends the session. The interface supports 3–10 recommendations and can exclude items already in the session.
 
 ## What the interface shows
@@ -31,4 +33,16 @@ The CPU check ran in an isolated Linux environment with Python 3.12.16, PyTorch 
 
 The prototype uses the default baseline interface, which expects seven model outputs. The late-fusion training path returns nine. Matching checkpoint keys establishes loading compatibility only. The exact training run that produced these weights is unverified.
 
-The prototype runs locally with private assets. This repository shares the study and its aggregate evidence. It does not distribute the runtime, notebook outputs, checkpoint, source records, product images or screenshots that include them. The [upstream project](https://github.com/Zhang-xiaokun/MMSBR) and [dataset page](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/) provide the original research context.
+## Local runtime
+
+The original files are published for review. Importing `predict.py` immediately loads the model and assets. A public checkout can run the [independent checks](../README.md) but cannot launch the full UI. The original local environment also needs the following files.
+
+| Path from project root | Purpose |
+| --- | --- |
+| `model.py` | The matching local model class and distance function |
+| `datasets/Amazon_Grocery_Custom/` | Training tuple and four precomputed feature matrices |
+| `models/best_model_gorcery.pth` | The original trained weights |
+| `demo_assets/` | Catalog CSV and the two product ID maps |
+| `images_grocery/` | Product photos for the UI |
+
+With these trusted assets and [dependencies](../requirements.txt) in place, start from the project root with the default fusion setting and run `python -m streamlit run app.py --server.address 127.0.0.1`. The app displays local product text as HTML. Only use trusted local files. The prototype is intended for local demonstration.

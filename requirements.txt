@@ -1,0 +1,12 @@
+# Python 3.12. For CPU-only Linux, install the PyTorch CPU wheel first.
+# The public tests use in-memory inputs and require no pretrained weights.
+numpy==1.26.4
+pandas==2.2.3
+Pillow==11.3.0
+scikit-learn==1.6.1
+scipy==1.13.1
+torch==2.8.0
+tqdm==4.67.1
+
+# Interface in the full local prototype
+streamlit==1.50.0

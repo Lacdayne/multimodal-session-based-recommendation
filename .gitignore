@@ -1,0 +1,44 @@
+# Local datasets, trained weights, product photos and raw notebook outputs
+/datasets/
+/demo_assets/
+/models/
+/images_grocery/
+/notebooks/
+/private_sources/
+/runs/
+/checkpoints/
+/results/figures/demo_*.png
+*.ipynb
+*.pth
+*.pt
+*.npy
+*.npz
+*.pkl
+*.parquet
+*.zip
+*.gz
+*.pdf
+*.pptx
+
+# Local research files and handoff records
+/main.py
+/model.py
+/util.py
+/AGENTS.md
+/CODEX_CONTEXT.md
+/CHECKLIST.md
+/QA_REPORT.md
+/SOURCE_MANIFEST.json
+
+# Development environment
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+.env.*
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db
+.pytest_cache/
