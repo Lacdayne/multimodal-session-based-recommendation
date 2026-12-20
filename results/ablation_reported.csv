@@ -1,0 +1,5 @@
+configuration,mrr10,ndcg10,mrr20,ndcg20
+Without image,37.36,38.51,37.45,38.84
+Without text,36.84,38.12,36.92,38.43
+Without price,37.45,38.64,37.54,38.95
+Full model,37.50,38.65,37.59,39.00

@@ -1,0 +1,9 @@
+{
+  "num_train_sessions": 224731,
+  "num_val_sessions": 62243,
+  "num_test_sessions": 30081,
+  "num_train_items": 16649,
+  "avg_train_input_len": 1.480249720777285,
+  "avg_val_input_len": 1.4385553395562554,
+  "avg_test_input_len": 1.4090289551544164
+}

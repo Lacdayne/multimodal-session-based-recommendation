@@ -1,0 +1,8 @@
+{
+  "num_items": 8844,
+  "text_dim_raw": 384,
+  "image_dim_raw": 512,
+  "price_dim_raw": 1,
+  "text_dim_pca": 128,
+  "image_dim_pca": 128
+}
