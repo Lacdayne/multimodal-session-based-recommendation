@@ -24,6 +24,24 @@ At epoch index 6, the late-fusion run reached its highest logged MRR@10. The tab
 
 At rank 1 all three metrics agree because each example has a single target. Moving from one to five recommendations added 7.11 percentage points of hit rate. Moving from ten to twenty added 1.12 points. The later hits carry less weight in MRR.
 
+### Verify the reported epoch
+
+Run this snippet from the repository root with Python 3. It only reads the saved CSV. The maximum Hit@20 occurred at index 5, while MRR@10 peaked at index 6. Selecting a single row keeps the metrics comparable.
+
+```python
+import csv
+from pathlib import Path
+
+with Path("results/late_fusion_epoch_metrics.csv").open(newline="") as log:
+    epochs = list(csv.DictReader(log))
+
+best = max(epochs, key=lambda row: float(row["mrr10"]))
+print("Epoch index", best["epoch_index"])
+for k in (1, 5, 10, 20):
+    values = (float(best[f"{name}{k}"]) for name in ("hit", "mrr", "ndcg"))
+    print(k, *(f"{value:.2f}%" for value in values))
+```
+
 The training script used test scores during checkpoint selection. Its final batch also overlaps the previous one. See [the audit of the evaluation loop](../docs/methodology.md) before interpreting the absolute values.
 
 ### Figure 1 · Model design
@@ -97,6 +115,6 @@ Loss keeps falling after MRR@10 begins to flatten. Selecting the last epoch by t
 
 ## Prototype and comparison notes
 
-Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [prototype checks](../docs/prototype.md) document the behavior of the local application.
+Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [five recorded recommendation lists](../demo_assets/README.md) show how the application ranked candidates for the built-in sessions. See [prototype checks](../docs/prototype.md) for the setup.
 
 Table 4 calls its columns `Prec@10` and `Prec@20`. The thesis describes success as finding the one target inside the list, and the notebook records that event as `Hit@K`. Conventional Precision@K divides the number of relevant results by K. The literature CSV preserves the original labels. The main results use the log's Hit@K labels. The source protocols differ or remain unverified, so the table cannot establish an improvement on a common benchmark.

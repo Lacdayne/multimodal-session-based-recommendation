@@ -4,7 +4,7 @@
 
 The input was the Grocery and Gourmet Food category of [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/). I joined review events to product metadata by product ID. The review text itself was not a model input. Text features came from the product catalog.
 
-[Catalog code](../grocery/catalog.py) · [Session code](../grocery/sessions.py) · [Feature code](../grocery/features.py)
+[Catalog code](../grocery/catalog.py) · [Session code](../grocery/sessions.py) · [Feature code](../grocery/features.py) · [Split and matrix checks](../datasets/README.md)
 
 ## Selection and ordering
 
