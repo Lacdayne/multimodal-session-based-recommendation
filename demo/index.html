@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery | Session replay</title>
+<style>
+:root{--ink:#182d28;--muted:#4b665e;--line:#d6e1da;--green:#075a46;--tint:#e5f5ec;--gold:#a44910}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f5f7f3;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1150px;padding:34px 38px;margin:auto}
+header,.row,.result,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{margin-bottom:24px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,37px);letter-spacing:-1.35px;line-height:1.2}
+h2{font-size:21px;letter-spacing:-.48px}
+p,footer{color:var(--muted);font-size:14px}
+.kicker,legend,label[for],.label{font-size:12px;font-weight:700;letter-spacing:1.25px;text-transform:uppercase;color:var(--muted)}
+.kicker{color:var(--green);margin-bottom:6px}
+.badge{color:var(--green);background:var(--tint);border:1px solid #c2e3d0;font-size:13px;padding:7px 14px;border-radius:20px;white-space:nowrap;font-weight:600}
+.board{display:grid;grid-template-columns:minmax(250px,0.9fr) minmax(420px,1.65fr);gap:20px;align-items:start}
+aside,article{background:white;border:1px solid var(--line);border-radius:16px;padding:24px}
+select,button{font:inherit;font-weight:600;cursor:pointer;border:1px solid #b9ccc2;border-radius:9px;background:white;color:var(--ink)}
+select{display:block;width:100%;padding:11px 10px;margin-top:7px;font-size:15px}
+button{flex:1;padding:8px;font-size:15px}
+button[aria-pressed="true"]{background:var(--green);color:white;border-color:var(--green)}
+button:hover,select:hover{border-color:var(--green)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d97724;outline-offset:3px}
+fieldset{padding:0;margin:21px 0 17px;border:0}
+legend{padding:0;margin:0 0 8px}
+input{accent-color:var(--green);width:18px;height:18px;margin:0}
+.toggle{display:flex;align-items:center;gap:9px;font-size:15px;cursor:pointer}
+.context{margin-top:18px;display:grid;gap:5px}
+.context p{font-size:16px;font-weight:600;color:var(--ink)}
+.target{border-top:1px solid var(--line);padding-top:18px;margin-top:21px}
+.target strong{display:block;margin:5px 0;font-size:17px}
+#status{margin-top:9px;font-weight:650;color:var(--green);font-size:15px}
+#status.miss{color:var(--gold)}
+article{padding:23px 24px 18px}
+#head{margin-bottom:14px}
+#head .label{font-variant-numeric:tabular-nums}
+#results{list-style:none;padding:0;margin:0}
+.result{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;padding:11px 12px;border-top:1px solid var(--line);min-height:58px}
+.result.hit{background:var(--tint);border-radius:9px;border-color:transparent}
+.rank{font-variant-numeric:tabular-nums;font-size:17px;color:var(--muted)}
+.name{font-size:16px;font-weight:600}
+.id{color:var(--muted);font:13px ui-monospace,monospace;font-weight:400}
+.tag{display:inline-block;border-radius:5px;padding:4px 9px;color:var(--green);font-size:13px;font-weight:650;background:#d1ecdd}
+.seen{background:#fff0df;color:var(--gold)}
+.note{border-top:1px solid var(--line);margin-top:13px;padding-top:15px;font-size:14px}
+footer{margin-top:19px;font-size:13px}
+footer a{color:var(--green);font-weight:600}
+@media(max-width:810px){main{padding:20px 14px}.board{display:block}aside,article{padding:18px}article{margin-top:14px}header,footer{flex-wrap:wrap;gap:10px}header{margin-bottom:14px}.context{margin-top:12px}.target{margin-top:15px;padding-top:14px}.result{padding:10px 4px;grid-template-columns:21px minmax(0,1fr) auto;gap:6px}.name{font-size:14px}.tag{font-size:12px;padding:3px 6px}.id{font-size:12px}#head{flex-wrap:wrap;gap:4px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><p class="kicker">Amazon Grocery &nbsp; / &nbsp; Session replay</p><h1>What comes next in the basket?</h1></div>
+  <span class="badge">5 recorded sessions</span>
+</header>
+<div class="board">
+<aside>
+  <label for="session">Example</label>
+  <select id="session"></select>
+  <div class="context"><div class="label">Session history</div><p id="prefix"></p></div>
+  <fieldset><legend>Recommendations</legend>
+    <div class="row" id="choices">
+      <button type="button" data-k="3">Top 3</button>
+      <button type="button" data-k="5">Top 5</button>
+      <button type="button" data-k="10">Top 10</button>
+    </div>
+  </fieldset>
+  <label class="toggle"><input id="hide" type="checkbox" checked>Hide previously seen items</label>
+  <section class="target" aria-live="polite">
+    <div class="label">Held-out product</div>
+    <strong id="target"></strong><p id="status"></p>
+  </section>
+</aside>
+<article>
+  <div class="row" id="head"><h2>Ranked products</h2><span class="label">8,844 candidates</span></div>
+  <ol id="results"></ol>
+  <p class="note" id="explain"></p>
+</article>
+</div>
+<footer><span>Saved rankings from the local Streamlit checkpoint. Controls filter the recorded list without running the model.</span>
+<a href="https://github.com/Lacdayne/multimodal-session-based-recommendation/blob/main/docs/prototype.md">Method</a></footer>
+</main>
+<script id="recordings" type="application/json">
+{
+  "cases": [
+    {
+      "prefix": [
+        2062
+      ],
+      "target": 3737,
+      "ordered": [
+        3737,
+        2062,
+        6017,
+        7676,
+        6739,
+        7301,
+        7236,
+        4945,
+        5338,
+        2704,
+        1438
+      ],
+      "name": "Potato chips"
+    },
+    {
+      "prefix": [
+        6241
+      ],
+      "target": 8711,
+      "ordered": [
+        8711,
+        6241,
+        7487,
+        6993,
+        6947,
+        5375,
+        5878,
+        7451,
+        6164,
+        4305,
+        3970
+      ],
+      "name": "Sweet potato"
+    },
+    {
+      "prefix": [
+        4945,
+        5109
+      ],
+      "target": 6739,
+      "ordered": [
+        6739,
+        6017,
+        8192,
+        5109,
+        7301,
+        7327,
+        5338,
+        3737,
+        7881,
+        7433,
+        8795,
+        7706
+      ],
+      "name": "Chocolate bars"
+    },
+    {
+      "prefix": [
+        3630,
+        7007
+      ],
+      "target": 7267,
+      "ordered": [
+        7267,
+        7007,
+        8782,
+        6017,
+        7301,
+        6739,
+        5923,
+        5447,
+        2932,
+        7959,
+        1323,
+        6820
+      ],
+      "name": "Bars and bean chips"
+    },
+    {
+      "prefix": [
+        2267
+      ],
+      "target": 5723,
+      "ordered": [
+        5104,
+        2267,
+        4515,
+        6062,
+        3531,
+        5723,
+        6986,
+        3311,
+        6530,
+        4702,
+        7090
+      ],
+      "name": "Lemon seasoning"
+    }
+  ],
+  "products": {
+    "1323": "Lime blossom green tea",
+    "1438": "Mixed nuts",
+    "2062": "Sour cream and onion chips",
+    "2267": "Lemon seasoning",
+    "2704": "Whole grain crisps",
+    "2932": "Beef bouillon",
+    "3311": "Citrus gum",
+    "3531": "Lime seasoning",
+    "3630": "Cranberry almond bars",
+    "3737": "Jalapeño potato chips",
+    "3970": "Almond and rice crackers",
+    "4305": "Kelp granules",
+    "4515": "Powdered peanut butter",
+    "4702": "Elderberry jam",
+    "4945": "Dark chocolate nut bars",
+    "5104": "Lemon pepper spice blend",
+    "5109": "Chili almond chocolate bars",
+    "5338": "Cranberry and nut bars",
+    "5375": "Cacao powder",
+    "5447": "Low-salt beef broth",
+    "5723": "Lemon pepper seasoning, twin pack",
+    "5878": "Cassava flour",
+    "5923": "Watermelon water",
+    "6017": "Chocolate and sea salt nut bars",
+    "6062": "Dried goji berries",
+    "6164": "Red sea salt",
+    "6241": "Sweet potato crisps",
+    "6530": "Lemon packets",
+    "6739": "Caramel almond bars",
+    "6820": "Dark roast coffee pods",
+    "6947": "Coffee variety pack",
+    "6986": "Italian roast coffee",
+    "6993": "Chia seeds",
+    "7007": "Smoky black bean chips",
+    "7090": "Vinegar powder",
+    "7236": "Whole grain spaghetti",
+    "7267": "Sea salt black bean chips",
+    "7301": "Spiced black tea",
+    "7327": "Salted peanuts",
+    "7433": "Extra dark chocolate",
+    "7451": "Arrowroot powder",
+    "7487": "Avocado oil mayonnaise",
+    "7676": "Garlic and cheese pita chips",
+    "7706": "Matcha powder",
+    "7881": "Breakfast bar assortment",
+    "7959": "Sandwich crackers",
+    "8192": "Mint chocolate almond bars",
+    "8711": "Sweet potato chips in coconut oil",
+    "8782": "Rice crackers",
+    "8795": "Raw almonds"
+  }
+}
+</script>
+<script>
+const {cases, products} = JSON.parse(document.getElementById('recordings').textContent);
+const session = document.getElementById('session');
+const hide = document.getElementById('hide');
+const choices = document.querySelectorAll('[data-k]');
+let cutoff = 5;
+
+cases.forEach(({name}, i) => session.add(new Option((i + 1) + ' · ' + name, i)));
+session.value = '4';
+
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = className;
+  return el;
+}
+
+function render() {
+  const {prefix, target, ordered} = cases[session.value];
+  const ranking = hide.checked ? ordered.filter(id => !prefix.includes(id)) : ordered;
+  const rank = ranking.indexOf(target) + 1;
+  const hit = rank > 0 && rank <= cutoff;
+  document.getElementById('prefix').textContent = prefix.map(id => products[id]).join(' → ');
+  document.getElementById('target').textContent = products[target];
+  const status = document.getElementById('status');
+  status.textContent = hit ? 'Found at rank ' + rank : 'Outside the top ' + cutoff;
+  status.className = hit ? '' : 'miss';
+  choices.forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.k) === cutoff)));
+
+  const list = document.getElementById('results');
+  list.replaceChildren();
+  ranking.slice(0, cutoff).forEach((id, i) => {
+    const row = node('li', '', 'result' + (id === target ? ' hit' : ''));
+    const label = node('span', products[id], 'name');
+    label.append(node('span', '  #' + id, 'id'));
+    row.append(node('span', String(i + 1).padStart(2, '0'), 'rank'), label);
+    if (id === target) row.append(node('span', 'Target', 'tag'));
+    if (prefix.includes(id)) row.append(node('span', 'Seen', 'tag seen'));
+    list.append(row);
+  });
+  const original = ordered.indexOf(target) + 1;
+  const filtered = ordered.filter(id => !prefix.includes(id)).indexOf(target) + 1;
+  document.getElementById('explain').textContent = original === filtered
+    ? 'Removing seen items leaves the target at rank ' + original + '. No earlier candidate repeats the input.'
+    : 'Hiding previously seen items moves the target from rank ' + original + ' to rank ' + filtered +
+      '. The scores stay the same. Only the eligible products change.';
+}
+
+choices.forEach(btn => btn.addEventListener('click', () => {cutoff = Number(btn.dataset.k); render();}));
+session.addEventListener('change', render);
+hide.addEventListener('change', render);
+render();
+</script>
+</body>
+</html>

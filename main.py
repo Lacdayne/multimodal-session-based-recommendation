@@ -1,4 +1,4 @@
-# main.py (REPLACEMENT - copy & paste toàn bộ)
+# Training entry point for next-item ranking.
 
 import argparse
 import pickle
@@ -59,7 +59,7 @@ def infer_n_node_n_price_from_pickle(train_tuple):
     n_node = len(price_list) - 1
 
     # IMPORTANT:
-    # In this MMSBR implementation, price branch score must align with item dimension
+    # The price branch needs one score per candidate item.
     # so n_price must match n_node, not max(price_bin)+1
     n_price = len(price_list) - 1
 
@@ -132,7 +132,9 @@ def main():
         num_negatives=opt.num_negatives
     ))
 
-    model_path = "/content/drive/MyDrive/thesis_mmsbr/models/mmsbr_best_model_gorcery.pth"
+    output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+    os.makedirs(output_dir, exist_ok=True)
+    model_path = os.path.join(output_dir, "best_model_gorcery.pth")
 
     #if os.path.exists(model_path):
        # model.load_state_dict(torch.load(model_path))
@@ -149,9 +151,9 @@ def main():
     best_mrr10 = -1
     best_ndcg10 = -1
 
-    best_hit10_path = "/content/drive/MyDrive/thesis_mmsbr/models/mmsbr_best_hit10_grocery.pth"
-    best_mrr10_path = "/content/drive/MyDrive/thesis_mmsbr/models/mmsbr_best_mrr10_grocery.pth"
-    best_ndcg10_path = "/content/drive/MyDrive/thesis_mmsbr/models/mmsbr_best_ndcg10_grocery.pth"
+    best_hit10_path = os.path.join(output_dir, "best_hit10_grocery.pth")
+    best_mrr10_path = os.path.join(output_dir, "best_mrr10_grocery.pth")
+    best_ndcg10_path = os.path.join(output_dir, "best_ndcg10_grocery.pth")
 
     for epoch in range(opt.epoch):
         print('-------------------------------------------------------')

@@ -1,6 +1,6 @@
 # Experiment records
 
-[Code and results](../README.md) · [Data construction](../docs/dataset_construction.md) · [Epoch tables](../results/README.md)
+[Code and results](../README.md) · [Data construction](dataset_construction.md) · [Epoch tables](../results/README.md)
 
 Three notebooks document the Grocery study. The other four cover exploratory work. Cell numbers below start at zero in the original notebooks. The original files remain local because their saved outputs and workspace metadata contain identifiers.
 
@@ -9,10 +9,10 @@ Three notebooks document the Grocery study. The other four cover exploratory wor
 | Original cells | What to inspect | Public evidence |
 | --- | --- | --- |
 | 3–9 | Read compressed records, clean descriptions and prices, retain reviews with usable metadata | [Catalog functions](../grocery/catalog.py) |
-| 10–23 | Group by reviewer and day, filter rare items, split by time, encode the last item as the target | [Session functions](../grocery/sessions.py) · [Initial counts](../docs/statistics/stats.json) |
-| 24–43 | Validate images, retain examples with a usable target and prefix, rebuild ID maps | [Filtering checks](../tests/test_pipeline.py) · [Final counts](../docs/statistics/stats_after_image_filter.json) |
-| 44–65 | Extract text and image vectors, align rows and reduce feature dimensions | [Feature code](../grocery/features.py) · [Dimensions](../docs/statistics/embedding_stats.json) |
-| 66–88 | Inspect matrices, assign price and category levels, export the six-part tuples | [Runtime formats](../datasets/README.md) |
+| 10–23 | Group by reviewer and day, filter rare items, split by time, encode the last item as the target | [Session functions](../grocery/sessions.py) · [Initial counts](statistics/stats.json) |
+| 24–43 | Validate images, retain examples with a usable target and prefix, rebuild ID maps | [Filtering checks](../tests/test_pipeline.py) · [Final counts](statistics/stats_after_image_filter.json) |
+| 44–65 | Extract text and image vectors, align rows and reduce feature dimensions | [Feature code](../grocery/features.py) · [Dimensions](statistics/embedding_stats.json) |
+| 66–88 | Inspect matrices, assign price and category levels, export the six-part tuples | [Runtime formats](data_layout.md) |
 
 The preprocessing notebook is named `Train_Gorcery.ipynb` in the research archive. The runtime files preserve the original spelling where the application depends on it.
 

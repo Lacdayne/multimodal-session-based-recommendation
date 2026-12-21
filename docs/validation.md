@@ -9,4 +9,4 @@ The original validation file has 25,356 examples. Its catalog arrays start at th
 
 Both validation arrays exactly match the training arrays after the initial padding entry. This offset applies only to the two lookup arrays. The stored item IDs remain one-based.
 
-The training script used the test split for model selection. The validation file remains separate and unchanged. [Evaluation protocol](../../docs/methodology.md) · [All three splits](../README.md)
+The training script used the test split for model selection. The validation file remains separate and unchanged. [Evaluation protocol](methodology.md) · [All three splits](data_layout.md)

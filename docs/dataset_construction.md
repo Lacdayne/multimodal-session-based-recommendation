@@ -4,7 +4,7 @@
 
 The input was the Grocery and Gourmet Food category of [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/). I joined review events to product metadata by product ID. The review text itself was not a model input. Text features came from the product catalog.
 
-[Catalog code](../grocery/catalog.py) · [Session code](../grocery/sessions.py) · [Feature code](../grocery/features.py) · [Split and matrix checks](../datasets/README.md)
+[Catalog code](../grocery/catalog.py) · [Session code](../grocery/sessions.py) · [Feature code](../grocery/features.py) · [Split and matrix checks](data_layout.md)
 
 ## Selection and ordering
 
@@ -47,6 +47,8 @@ Only 53.1% of the initial training catalog passed the image requirement. The eva
 | Image | Encode product photos with CLIP ViT-B/32. | 512 dimensions reduced to 128 by PCA |
 | Price | Compute `log1p(price)` and standardize using the training catalog for the continuous feature. Separately map raw prices to discrete levels using category minima and maxima. | Discrete price IDs for the price branch |
 | Category | Assign an integer to each cleaned category. | One non-padding category in the final files |
+
+[Model initialization](methodology.md#feature-initialization) is a separate step. The archived feature dimensions here describe the data pipeline.
 
 The model receives price levels, so the distribution of the normalized continuous feature alone cannot explain the price ablation. Of 8,844 products, 7,437 map to levels 1–3. Only 24 distinct non-padding price levels occur.
 

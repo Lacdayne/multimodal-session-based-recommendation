@@ -42,7 +42,7 @@ for k in (1, 5, 10, 20):
     print(k, *(f"{value:.2f}%" for value in values))
 ```
 
-The training script used test scores during checkpoint selection. Its final batch also overlaps the previous one. See [the audit of the evaluation loop](../docs/methodology.md) before interpreting the absolute values.
+The [model initialization audit](../docs/methodology.md#feature-initialization) found that the published constructor overwrites loaded feature values. The historical run revision is unverified. The training script used test scores during checkpoint selection. Its final batch also overlaps the previous one. See [the audit of the evaluation loop](../docs/methodology.md) before interpreting the absolute values.
 
 ### Figure 1 · Model design
 
@@ -115,6 +115,6 @@ Loss keeps falling after MRR@10 begins to flatten. Selecting the last epoch by t
 
 ## Prototype and comparison notes
 
-Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [five recorded recommendation lists](../demo_assets/README.md) show how the application ranked candidates for the built-in sessions. See [prototype checks](../docs/prototype.md) for the setup.
+Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [offline session replay](../demo/index.html) uses checkpoint output with short grocery labels. The [five recorded recommendation lists](../docs/rankings.md) show how the application ranked candidates for the built-in sessions. See [prototype checks](../docs/prototype.md) for the setup.
 
 Table 4 calls its columns `Prec@10` and `Prec@20`. The thesis describes success as finding the one target inside the list, and the notebook records that event as `Hit@K`. Conventional Precision@K divides the number of relevant results by K. The literature CSV preserves the original labels. The main results use the log's Hit@K labels. The source protocols differ or remain unverified, so the table cannot establish an improvement on a common benchmark.

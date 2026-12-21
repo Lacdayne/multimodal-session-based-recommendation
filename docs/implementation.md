@@ -1,10 +1,10 @@
 # Model inputs and fusion code
 
-[PyTorch implementation of the two fusion operations](../grocery/fusion.py) · [Training and evaluation](../docs/methodology.md) · [Inference](../predict.py)
+[PyTorch implementation of the two fusion operations](../grocery/fusion.py) · [Training and evaluation](methodology.md) · [Inference](../predict.py)
 
 I used the same item order for two score matrices. One comes from interaction history, the other from product content. Combining the matrices requires both branches to agree on which column represents each product.
 
-The excerpts below show the Grocery-specific changes in the archived model and training script. They are fragments of the original functions. The complete [encoder and ranking implementation](../model.py) and [training entry point](../main.py) are available in the repository.
+The excerpts below illustrate catalog sizing and score alignment. See the [initialization audit](methodology.md#feature-initialization) before reusing the training code. The complete [encoder and ranking implementation](../model.py) and [training entry point](../main.py) are available in the repository.
 
 ## Aligning the catalog
 
@@ -64,7 +64,7 @@ elif scores_price.size(1) != scores_interest.size(1):
 
 ## Local checkpoint
 
-The Streamlit app loads `models/best_model_gorcery.pth`. The file has 119 tensors and 11,809,478 float32 values. A CPU check matched all 119 tensors after loading. The [prototype notes](../docs/prototype.md) describe the seven-output interface and the separate nine-output training path.
+The Streamlit app loads `models/best_model_gorcery.pth`. The file has 119 tensors and 11,809,478 float32 values. A CPU check matched all 119 tensors after loading. The [prototype notes](prototype.md) describe the seven-output interface and the separate nine-output training path.
 
 | Property | Value |
 | --- | --- |
