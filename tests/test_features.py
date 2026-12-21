@@ -11,9 +11,9 @@ import pandas as pd
 import torch
 from PIL import Image
 
-from grocery.catalog import verify_image_file
-from grocery.features import encode_images_clip, encode_text, reduce_features
-from grocery.fusion import FusionWeights, late_fusion
+from grocery.data.catalog import verify_image_file
+from grocery.data.features import encode_images_clip, encode_text, reduce_features
+from grocery.fusion import early_fusion, late_fusion, price_adjustment
 
 
 class FeatureTests(unittest.TestCase):
@@ -53,19 +53,24 @@ class FeatureTests(unittest.TestCase):
 
 class FusionTests(unittest.TestCase):
     def test_early_fusion_equal_initial_weights(self):
-        w = FusionWeights()
         x = torch.ones(2, 4)
-        torch.testing.assert_close(w.early(x, 2 * x, 6 * x), 3 * x)
+        torch.testing.assert_close(early_fusion(torch.ones(3), x, 2 * x, 6 * x), 3 * x)
 
     def test_late_fusion_combines_scores_in_id_then_content_order(self):
-        model = FusionWeights()
-        with torch.no_grad():
-            model.late_fusion_logits.copy_(torch.log(torch.tensor([3., 1.])))
         scores = late_fusion(
-            model,
-            sess_emb_mm=torch.tensor([[1., 0.]]),
-            item_emb_mm=torch.tensor([[0., 0.], [4., 1.]]),
-            sess_emb_id=torch.tensor([[2.]]),
-            item_emb_id=torch.tensor([[2.], [0.]]),
+            torch.log(torch.tensor([3., 1.])),
+            session_content=torch.tensor([[1., 0.]]),
+            items_content=torch.tensor([[0., 0.], [4., 1.]]),
+            session_id=torch.tensor([[2.]]),
+            items_id=torch.tensor([[2.], [0.]]),
         )
         torch.testing.assert_close(scores, torch.tensor([[3., 1.]]))
+
+    def test_price_padding_and_shape_guard(self):
+        interest = torch.tensor([[2., 3.]])
+        session = torch.zeros(1, 1)
+        prices = torch.tensor([[10.], [0.], [1.]])
+        result = price_adjustment(interest, session, session, prices, prices * 0)
+        torch.testing.assert_close(result, torch.tensor([[2., 6.]]))
+        with self.assertRaises(ValueError):
+            price_adjustment(interest, session, session, prices[1:], prices[1:])

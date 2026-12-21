@@ -68,12 +68,11 @@ def parse_price(x):
     try:
         v = float(x)
         return v if v > 0 else np.nan
-    except:
+    except (OSError, ValueError, TypeError):
         return np.nan
 
 
 def pick_image_url(high_res, normal):
-    # ưu tiên high-res
     if isinstance(high_res, list) and len(high_res) > 0:
         return high_res[0]
     if isinstance(high_res, str) and len(high_res.strip()) > 0:
@@ -104,7 +103,6 @@ def load_catalog(META_PATH):
 
     meta_df = pd.DataFrame(meta_rows)
 
-    #Tạo text item và lọc metadata usable
     meta_df["title_clean"] = meta_df["title"].map(clean_html_and_space)
     meta_df["feature_clean"] = meta_df["feature"].map(join_if_list).map(clean_html_and_space)
     meta_df["desc_clean"] = meta_df["description"].map(join_if_list).map(clean_html_and_space)
@@ -140,7 +138,6 @@ def load_catalog(META_PATH):
 
 def normalize_prices(meta_final, train_items):
     """Compute log prices using the mean and deviation of the training catalog."""
-    #Chuẩn hóa price theo train set
     meta_final_train = meta_final[meta_final["asin"].isin(train_items)].copy()
 
     meta_final["price_log"] = np.log1p(meta_final["price_raw"])
@@ -177,27 +174,24 @@ def verify_image_file(path, min_w=32, min_h=32):
 
 
 def get_price_level(price, p_min, p_max, price_level_num=99):
-    fenmu = p_max - p_min
+    price_range = p_max - p_min
     if pd.isna(price) or pd.isna(p_min) or pd.isna(p_max):
         return -1
-    if fenmu == 0 or price == 0:
+    if price_range == 0 or price == 0:
         return -1
-    return int((price - p_min) / fenmu * price_level_num) + 1
+    return int((price - p_min) / price_range * price_level_num) + 1
 
 
 def assign_price_levels(item_meta):
     """Encode category IDs and price levels, using 1 for invalid bins."""
     item_meta = item_meta.sort_values("item_id").reset_index(drop=True)
 
-    # dùng cat_clean làm category gốc
     item_meta["cate_text"] = item_meta["cat_clean"].fillna("").astype(str).str.strip()
 
-    # nếu category rỗng, gán UNKNOWN
     item_meta.loc[item_meta["cate_text"] == "", "cate_text"] = "UNKNOWN"
 
     unique_cates = sorted(item_meta["cate_text"].unique().tolist())
-    cate2id = {c: i + 1 for i, c in enumerate(unique_cates)}   # 0 để padding / unknown nếu cần
-    id2cate = {i: c for c, i in cate2id.items()}
+    cate2id = {c: i + 1 for i, c in enumerate(unique_cates)}
 
     item_meta["cate_id"] = item_meta["cate_text"].map(cate2id).astype(int)
 

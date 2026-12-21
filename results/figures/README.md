@@ -14,4 +14,4 @@ The following images were extracted directly from the embedded figures in the th
 | 8 | 61 | [Log-price distribution](price_distribution.png) | 790 × 490 |
 | 9 | 62 | [Training loss](training_loss.png) | 790 × 490 |
 
-The catalog and recommendation screenshots on PDF pages 66 and 67 contain product photographs. They are excluded from the public set. See the [demo notes](../../docs/prototype.md).
+The catalog and recommendation screenshots on PDF pages 66 and 67 contain product photographs. They are excluded from the public set. See the [demo notes](../../docs/demo.md).

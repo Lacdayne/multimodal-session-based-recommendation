@@ -1,36 +1,42 @@
-"""Isolated PyTorch blocks from the Grocery experiments, before price scoring.
-
-The containers let the two fusion computations run without the full encoder.
-"""
+"""Shared feature and score fusion for training, evaluation and inference."""
 
 import torch
-from torch import nn
+from torch.nn import functional as F
 
 
-class FusionWeights(nn.Module):
-    """Trainable logits for the feature and score fusion paths."""
-
-    def __init__(self):
-        super().__init__()
-        self.modal_weight = nn.Parameter(torch.ones(3))
-        self.late_fusion_logits = nn.Parameter(torch.zeros(2))
-
-    def early(self, text_proj, img_proj, price_proj):
-        """Combine projected features of equal shape before session encoding."""
-        alpha = torch.softmax(self.modal_weight, dim=0)
-        item_emb_final = (
-            alpha[0] * text_proj +
-            alpha[1] * img_proj +
-            alpha[2] * price_proj
-        )
-        return item_emb_final
+def early_fusion(logits, text, image, price):
+    if text.shape != image.shape or text.shape != price.shape:
+        raise ValueError("Early fusion requires one aligned row per product")
+    weights = logits.softmax(0)
+    return weights[0] * text + weights[1] * image + weights[2] * price
 
 
-def late_fusion(model, sess_emb_mm, item_emb_mm, sess_emb_id, item_emb_id):
-    """Score each candidate separately for the ID and multimodal branches."""
-    scores_mm = torch.mm(sess_emb_mm, torch.transpose(item_emb_mm, 1, 0))
-    scores_id = torch.mm(sess_emb_id, torch.transpose(item_emb_id, 1, 0))
+def late_fusion(logits, session_id, items_id, session_content, items_content):
+    scores_id = session_id @ items_id.T
+    scores_content = session_content @ items_content.T
+    if scores_id.shape != scores_content.shape:
+        raise ValueError("ID and content scores must cover the same catalog")
+    weights = logits.softmax(0)
+    return weights[0] * scores_id + weights[1] * scores_content
 
-    w = torch.softmax(model.late_fusion_logits, dim=0)
-    scores_interest = w[0] * scores_id + w[1] * scores_mm
-    return scores_interest
+
+def wasserstein_distance_matmul(mean1, cov1, mean2, cov2):
+    """Pairwise squared Wasserstein distance for diagonal Gaussians."""
+    mean1_sq = torch.sum(mean1**2, -1, keepdim=True)
+    mean2_sq = torch.sum(mean2**2, -1, keepdim=True)
+    mean_term = -2 * torch.matmul(mean1, mean2.transpose(-1, -2)) + mean1_sq + mean2_sq.transpose(-1, -2)
+    root1 = torch.sqrt(torch.clamp(cov1, min=1e-24))
+    root2 = torch.sqrt(torch.clamp(cov2, min=1e-24))
+    cov_term = -2 * torch.matmul(root1, root2.transpose(-1, -2))
+    cov_term = cov_term + cov1.sum(-1, keepdim=True) + cov2.sum(-1, keepdim=True).transpose(-1, -2)
+    return mean_term + cov_term
+
+
+def price_adjustment(interest, session_mean, session_cov, item_mean, item_cov):
+    """The price lookup includes a padding row. Score columns exclude it."""
+    distance = wasserstein_distance_matmul(
+        session_mean, F.elu(session_cov) + 1, item_mean, F.elu(item_cov) + 1
+    )
+    if distance.shape != (interest.size(0), interest.size(1) + 1):
+        raise ValueError("Expected one padding column followed by all candidate prices")
+    return interest + interest * distance[:, 1:]

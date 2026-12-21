@@ -1,70 +1,83 @@
-# Model and evaluation protocol
+# Model and evaluation
 
-[Overview](../README.md) · [Data](dataset_construction.md) · [Logged results](../results/README.md) · [Demo](prototype.md)
+[Overview](../README.md) · [Data](dataset.md) · [Thesis results](../results/README.md) · [Demo](demo.md)
 
-## From item features to a ranking
+## What the ranker computes
 
-My experiments compare two places to combine signals. [Early fusion](../grocery/fusion.py) weights projected text, image and price features before session encoding. Late fusion combines scores after the item ID and content branches have each scored candidates.
+I compared two ways of combining product information with the observed session. The [model](../grocery/model.py) uses the same [fusion functions](../grocery/fusion.py) during training, evaluation and inference.
 
-1. **Content.** Separate projections turn image and text features into tokens. A multimodal Transformer exchanges information between the two sets through learned tokens. A contrastive objective supplements next-item cross-entropy.
-2. **Session interest.** Gated attention pools item representations over the observed prefix. The late-fusion path computes two session vectors, one from item IDs and one from content.
-3. **Price.** The price branch represents discrete price levels with means and covariances, incorporates category embeddings and applies Wasserstein attention. The last valid position supplies the session's price representation.
-4. **Ranking.** The model computes session-to-candidate scores and sorts candidates in descending order.
+- **Early fusion** combines projected text, image and price representations with three learned weights before encoding the session.
+- **Baseline** passes image and text tokens through paired Transformer layers. Four shared tokens exchange information between modalities. Gated attention aggregates the products in the session. This is the path used by the archived demo.
+- **Late fusion** encodes the same session using product IDs and multimodal content separately. Each representation scores the full catalog. A softmax over two logits weights the ID and content scores.
 
-The [original diagram](../results/figures/architecture.png) summarizes three signals entering late fusion. In the archived training implementation, a softmax over two learned weights combines the ID and content scores. The price term then scales that combined score.
+The price branch represents price levels as Gaussian parameters, incorporates the category and applies Wasserstein attention. It uses the last valid session position. For late fusion the final calculation is
 
 ```text
 interest = w_id × score_id + w_content × score_content
 score    = interest + interest × price_term
 ```
 
-Here `price_term` is the value returned by the Wasserstein distance routine. For a positive interest score, a larger distance increases the score. The experiment does not establish that closer prices are always preferred. The scoring code uses the expression above, so the diagram's three incoming arrows should not be interpreted as three independently learned additive weights.
+The price term is the squared Wasserstein distance returned by the model. Holding a positive interest score fixed, a larger distance increases the result. The [thesis diagram](../results/figures/architecture.png) shows the three signals conceptually. Only ID and content have independent learned score weights.
 
-## Feature initialization
+Product IDs start at one. The price lookup has a padding row, which is removed before scoring. The code rejects any other mismatch in candidate dimensions. During training the loss combines next-item cross-entropy with a contrastive term. During inference the model skips the contrastive calculation.
 
-The current [model constructor](../model.py) copies four PCA matrices into embedding layers. It then calls `init_parameters()`, which samples **every** parameter from a uniform distribution, including those four layers. A CPU check with the archived Grocery matrices found zero matching rows in each layer immediately after construction, before loading a checkpoint or taking any training step.
+## Historical evidence and current code
 
-This matters when interpreting the ablations. The pipeline produced text and image features, but the current constructor does not retain those values at the start of training. The exact code revision used for the historical runs is unverified. The archived results alone cannot establish how much the pretrained features contributed.
+The [archived GitHub snapshot](https://github.com/Lacdayne/multimodal-session-based-recommendation/tree/692c25a082a7e528d57aa8479825fb90f8e83055) is the reference for these code comparisons. The exact revision used for the thesis runs is unknown. The revised implementation has not been retrained.
 
-The [inference loader](../predict.py) restores weights after construction. All 119 entries matched the saved state. That verifies the load, without identifying the original training run. A new experiment would need to verify feature preservation after initialization and evaluate a fixed checkpoint on an untouched test split.
+| Step | Historical snapshot | Current implementation |
+| --- | --- | --- |
+| Feature initialization | Copied four tables, then reset every parameter | Initializes parameters first and copies validated tables last |
+| Model selection | Read test metrics at each epoch | [Training](../grocery/train.py) reads train and validation only. It saves the first best validation MRR@10 |
+| Validation | Catalog arrays lacked the zero entry | [Split reader](../grocery/data/batches.py) verifies an in-memory padded copy against the training catalog |
+| Batching | 11,904 positions for 11,809 test examples | 92 full batches and a final batch of 33. Each row appears once |
+| Model state | Evaluation mode could persist into the next epoch | Each training epoch calls `train()`. Evaluation restores the previous mode |
+| Reporting | Repeated metric conversion and best-score updates | [Evaluation](../grocery/evaluation.py) returns fractions once. Only the historical tables use a percentage scale |
+| Serving | Separate unpacking for seven and nine outputs | One score matrix and auxiliary loss for every mode. New checkpoints carry the selected fusion mode |
 
-## Historical experiment
+### Feature initialization
 
-| Setting | Value |
+On CPU, none of the 8,844 rows in each of the four archived input tables matched the corresponding layer after constructing a fresh model with the earlier code. In the revised code, **all 8,844 rows matched in each table** before checkpoint loading. This check cannot tell us which initialization the historic runs used.
+
+Loading a saved state replaces those initial values. The existing checkpoint matched all 119 tensors. For an additional software check, I passed the same five example sessions and the same weights through both implementations. All 8,844 scores per example matched exactly on CPU in each of the three modes. This comparison checks implementation consistency. It does not establish which mode produced the checkpoint or measure predictive quality.
+
+### Ranking metrics
+
+Each example has a single target. With rank `r` within cutoff `K`, the contributions are 1 for Hit@K, `1/r` for MRR@K and `1/log₂(r + 1)` for nDCG@K. Outside the cutoff all three contributions are zero. Each example has equal weight, including examples in the short final batch. Score ties use ascending product ID. Previously seen products stay eligible.
+
+The [protocol tests](../tests/test_evaluation.py) include hand-calculated ranks, duplicate coverage checks and simulated validation scores. The [model tests](../tests/test_model.py) use a six-product fixture to check table initialization, right padding, inference, checkpoint loading and evaluation agreement. The [result checks](../tests/test_results.py) read the archived CSV files independently.
+
+## Experiment settings
+
+| Setting | Thesis record |
 | --- | --- |
-| Environment recorded in the thesis | Google Colab, NumPy 1.26.4, PyTorch 2.2.2 |
-| Epochs and batch size | 15 epochs, 128 examples per batch |
-| ID and content dimensions | 64 for IDs, 128 for text, image and multimodal features |
-| Layers and attention heads | 2 layers, 2 heads |
-| Learning rate and L2 coefficient | 0.0005 and 0.00001 |
-| Contrastive objective | Weight 0.005, one negative sample |
+| Runtime | Colab, PyTorch 2.2.2, NumPy 1.26.4 |
+| Training | 15 epochs, batch size 128, learning rate 0.0005, L2 coefficient 0.00001 |
+| Dimensions | 64 for IDs, 128 for text, images and multimodal features |
+| Encoder | 2 layers and 2 attention heads |
+| Contrastive objective | Weight 0.005 with one negative sample configured |
 | Ranking cutoffs | 1, 5, 10 and 20 |
 
-The saved command sets `FUSION_MODE=late`. The log filename contains `early_fusion`, so the command determines the run label. The exact GPU, full package lock and random seed for the historical training run are unverified.
+The original GPU, full package lock and random seed are unverified. The ablation notebooks used switches absent from the archived parser. The [two saved epoch logs](../results/README.md) contain 360 values checked against notebook output. They remain separate from future runs.
 
-## Interpreting the scores
+## Running a new experiment
 
-Each example has one target. If the target appears at rank *r* within the first *K* positions, Hit@K contributes 1, MRR@K contributes 1/*r*, and nDCG@K contributes 1/log₂(*r* + 1). All three contribute zero outside the cutoff. The logs report averages multiplied by 100.
+These commands require the [trusted local files](dataset.md#local-files). The first command starts a new training run. The second loads the selected checkpoint for one test pass. Neither command is needed for the public tests or demo replay.
 
-For example, a target at rank 4 contributes 1 to Hit@10 and 0.25 to MRR@10. Increasing K can add hits without changing any of the ranks already in the first ten.
+```bash
+python -m grocery.train --fusion late --epochs 15 --batch-size 128 --seed 42 --run-dir runs/grocery
+python -m grocery.evaluation --checkpoint runs/grocery/best.pt
+```
 
-## What limits reproducibility
+The trainer refuses to reuse an existing run directory. The run stores an epoch log, the selected weights, fusion mode, seed, batch size, epoch and validation score. The evaluation command rejects the raw demo checkpoint. The historical test set has already informed past model selection. Reusing it cannot create a fresh independent holdout.
 
-- **Selection.** The training script checks test metrics each epoch and saves checkpoints on improvement. It does not use the archived validation split. Selection on the test set can produce optimistic estimates.
-- **Batch overlap.** Calling the original batch generator with 11,809 test examples and a batch size of 128 produced 93 full batches. The final batch overlaps its predecessor by 95 examples, so 11,904 positions represent 11,809 distinct rows. The recorded scores remain unchanged. A future evaluation should count each test example once.
-- **Candidate filtering.** The evaluation loop ranks the full catalog. The interface hides seen products by default. In [1,959 test examples](data_layout.md) the target already appears in the prefix, so the default interface would exclude that target.
-- **Training state.** The archived loop enters evaluation mode after training, with no explicit return to training mode before the next epoch. That can affect dropout. The script also repeats the best-metric update block and imports a seed helper without calling it. These observations apply to the archived snapshot.
-- **File conventions.** Training and test catalog arrays have 8,845 entries including padding. The validation arrays contain 8,844 entries and match the training arrays after excluding padding. Validation remains a separate archive.
-- **Experiment versions.** The current argument parser lacks the historical ablation switches for fusion, text, images and price. The public training entry point writes to the project’s `models/` directory. The archived source used fixed Drive paths. The saved logs document previous runs, and the snapshot alone cannot reproduce every command.
-- **Comparisons.** The [literature table](../results/literature_comparison_reported.csv) lists previously reported values. Its baseline splits, preprocessing and evaluation protocols have not been matched to this dataset.
+## What remains open
 
-A stronger follow-up would select checkpoints using validation only, evaluate once on a non-overlapping test pass and repeat the ablations across multiple seeds. No such rerun is included here.
+In 81.7% of test examples the input contains a single product. A same-split comparison with simple item-to-item transition counts would help separate the value of longer sequences from frequent product pairs. The [literature comparison](../results/literature_comparison_reported.csv) does not provide that control. No repeat-seed intervals or online conversion data are available.
 
-## Code provenance and research credits
+## Research credits
 
-The public [catalog](../grocery/catalog.py), [session](../grocery/sessions.py) and [feature](../grocery/features.py) modules extract code from the original Grocery preprocessing notebook. Notebook-level statements have function boundaries and return values for independent use. The [fusion module](../grocery/fusion.py) isolates the project's early and late fusion calculations in a small testable wrapper. These exports and the [tests](../tests/) were packaged after the experiments. The [app](../app.py), [inference file](../predict.py), [model](../model.py) and [batching utilities](../util.py) retain their original source. The public [training entry point](../main.py) changes only comments and checkpoint output paths, including creating the local output directory.
-
-I adapted the implementation accompanying the paper by Zhang et al. (reference revision `b640ff4`). Its multimodal encoder components, contrastive objective and Wasserstein distance routine remain in the published model. My work covered the Grocery data pipeline, [fusion and catalog alignment](implementation.md), experiments and Streamlit integration. The complete [model](../model.py), [training entry point](../main.py) and [batching utilities](../util.py) are included for technical review.
+I adapted the implementation accompanying Zhang et al. (reference revision `b640ff4`). The multimodal encoder, contrastive objective and Wasserstein computation build on that work. My thesis work covered the Grocery data pipeline, feature alignment, fusion experiments, ranking analysis and integration with Streamlit. The public Python data functions were extracted from the preprocessing notebook. The shared scoring interface, evaluation safeguards and tests were prepared after the study.
 
 - X. Zhang et al., [Beyond Co-Occurrence: Multi-Modal Session-Based Recommendation](https://doi.org/10.1109/TKDE.2023.3309995), IEEE Transactions on Knowledge and Data Engineering, 2024.
 - J. Ni, J. Li and J. McAuley, [Justifying Recommendations using Distantly-Labeled Reviews and Fine-Grained Aspects](https://aclanthology.org/D19-1018/), EMNLP-IJCNLP 2019. [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/).

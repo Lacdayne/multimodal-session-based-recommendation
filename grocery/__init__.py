@@ -1,1 +1,1 @@
-"""Public code extracts from the Grocery session recommendation project."""
+"""Amazon Grocery next-item ranking."""

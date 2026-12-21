@@ -8,7 +8,6 @@ from sklearn.decomposition import PCA
 
 def encode_text(meta_final, text_model):
     """Encode catalog descriptions in ascending item ID order."""
-    #chuẩn bị text theo item_id
     meta_final = meta_final.sort_values("item_id").reset_index(drop=True)
 
     texts = meta_final["text"].fillna("").astype(str).tolist()
@@ -34,7 +33,7 @@ def encode_images_clip(image_paths, model, processor, device="cuda", batch_size=
         for p in batch_paths:
             try:
                 img = Image.open(p).convert("RGB")
-            except:
+            except (OSError, ValueError, TypeError):
                 img = Image.new("RGB", (224, 224), color=(255, 255, 255))
             images.append(img)
 
@@ -44,7 +43,6 @@ def encode_images_clip(image_paths, model, processor, device="cuda", batch_size=
         with torch.no_grad():
             feats = model.get_image_features(pixel_values=pixel_values)
 
-            # đề phòng vài version trả object thay vì tensor
             if hasattr(feats, "image_embeds"):
                 feats = feats.image_embeds
             elif hasattr(feats, "pooler_output"):

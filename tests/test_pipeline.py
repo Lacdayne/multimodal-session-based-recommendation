@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from grocery import catalog, sessions
+from grocery.data import catalog, sessions
 
 
 def write_records(path, records):

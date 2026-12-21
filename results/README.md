@@ -11,6 +11,8 @@ The two epoch logs contain 15 epochs each and 12 metrics per epoch. All 360 metr
 | [Modality ablations](ablation_reported.csv) | Thesis Table 3, printed page 38. Four configurations without late fusion. |
 | [Literature comparison](literature_comparison_reported.csv) | Thesis Table 4, printed page 52. Previously reported Grocery scores and the thesis row. |
 
+The recorded late-fusion command set `FUSION_MODE=late` even though the log filename said early fusion. The without-image command used separate ablation switches. Four earlier exploratory notebooks covered setup, image features and experiments on Sports subsets. They are excluded from the Grocery results.
+
 ## Late fusion
 
 At epoch index 6, the late-fusion run reached its highest logged MRR@10. The table keeps all values from that same epoch. Percentages are rounded to two decimal places.
@@ -42,7 +44,7 @@ for k in (1, 5, 10, 20):
     print(k, *(f"{value:.2f}%" for value in values))
 ```
 
-The [model initialization audit](../docs/methodology.md#feature-initialization) found that the published constructor overwrites loaded feature values. The historical run revision is unverified. The training script used test scores during checkpoint selection. Its final batch also overlaps the previous one. See [the audit of the evaluation loop](../docs/methodology.md) before interpreting the absolute values.
+The [archived constructor](../docs/methodology.md#feature-initialization) reset the loaded feature values. The historical run revision is unverified. The original training script selected weights on test performance and repeated 95 rows in its last batch. The [revised evaluation code](../grocery/evaluation.py) has not been used to replace any result on this page.
 
 ### Figure 1 · Model design
 
@@ -87,7 +89,7 @@ The full configuration gains 0.09 point in MRR between K = 10 and K = 20. The or
 
 ![Counts of raw sessions, filtered sessions and final examples by split](figures/data_preprocessing.png)
 
-Only 353,734 of 2,434,705 reviewer-day groups have at least two events. The last three bars count prediction examples after further catalog filtering. [Data construction](../docs/dataset_construction.md) explains this change of unit.
+Only 353,734 of 2,434,705 reviewer-day groups have at least two events. The last three bars count prediction examples after further catalog filtering. [Data construction](../docs/dataset.md) explains this change of unit.
 
 ### Figure 6 · Query and candidate similarities
 
@@ -115,6 +117,6 @@ Loss keeps falling after MRR@10 begins to flatten. Selecting the last epoch by t
 
 ## Prototype and comparison notes
 
-Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [offline session replay](../demo/index.html) uses checkpoint output with short grocery labels. The [five recorded recommendation lists](../docs/rankings.md) show how the application ranked candidates for the built-in sessions. See [prototype checks](../docs/prototype.md) for the setup.
+Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [offline session replay](../demo/index.html) uses checkpoint output with short grocery labels. The [five recorded recommendation lists](../docs/demo.md#recorded-sessions) show how the application ranked candidates for the built-in sessions. See [prototype checks](../docs/demo.md) for the setup.
 
 Table 4 calls its columns `Prec@10` and `Prec@20`. The thesis describes success as finding the one target inside the list, and the notebook records that event as `Hit@K`. Conventional Precision@K divides the number of relevant results by K. The literature CSV preserves the original labels. The main results use the log's Hit@K labels. The source protocols differ or remain unverified, so the table cannot establish an improvement on a common benchmark.

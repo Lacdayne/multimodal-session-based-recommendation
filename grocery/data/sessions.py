@@ -10,7 +10,6 @@ from .catalog import parse_gz_json
 
 def read_interactions(REVIEW_PATH, meta_keep):
     """Read only events with a known product, reviewer and timestamp."""
-    #Đọc review Grocery và chỉ giữ các interaction có item hợp lệ
     valid_asins_stage1 = set(meta_keep["asin"].tolist())
 
     review_rows = []
@@ -37,7 +36,6 @@ def read_interactions(REVIEW_PATH, meta_keep):
 
 def group_reviews(reviews_df):
     """Group each reviewer by day and retain sequences with at least two events."""
-    #Session hóa theo 1 ngày
     reviews_df["date"] = pd.to_datetime(reviews_df["unixReviewTime"], unit="s").dt.date
     reviews_df = reviews_df.sort_values(["reviewerID", "unixReviewTime"]).reset_index(drop=True)
 
@@ -54,7 +52,6 @@ def group_reviews(reviews_df):
 
     sessions["session_len"] = sessions["asin"].map(len)
 
-    #Bỏ session dài 1
     sessions = sessions[sessions["session_len"] >= 2].copy()
     sessions = sessions.reset_index(drop=True)
     return sessions
@@ -90,7 +87,6 @@ def iterative_kcore_filter(session_df, min_item_freq=5, min_session_len=2, max_i
 
 def chronological_split(sessions):
     """Split sessions by their last recorded event before removing unseen items."""
-    #Chia train/val/test theo thời gian 7:2:1
     sessions = sessions.sort_values("unixReviewTime").reset_index(drop=True)
 
     n = len(sessions)
@@ -206,7 +202,6 @@ def convert_examples_to_model_tuple(df, itemid_to_price, itemid_to_cate, price_l
         seq = list(r["input_seq"])
         tgt = int(r["target"])
 
-        # đảm bảo target có trong entity map
         if tgt not in itemid_to_price or tgt not in itemid_to_cate:
             continue
 
