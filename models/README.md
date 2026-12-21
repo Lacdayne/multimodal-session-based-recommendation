@@ -4,7 +4,7 @@
 
 I used the same item order for two score matrices. One comes from interaction history, the other from product content. Combining the matrices requires both branches to agree on which column represents each product.
 
-The excerpts below show the Grocery-specific changes in the archived model and training script. They are fragments of the original functions. The complete encoder and training loop are local.
+The excerpts below show the Grocery-specific changes in the archived model and training script. They are fragments of the original functions. The complete [encoder and ranking implementation](../model.py) and [training entry point](../main.py) are available in the repository.
 
 ## Aligning the catalog
 

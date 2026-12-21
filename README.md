@@ -8,7 +8,7 @@ A grocery recommendation system that ranks the next product from a user's curren
 | ---: | ---: | ---: | ---: | ---: |
 | 5,074,160 | 8,844 | 127,214 | 43.36% | 38.10% |
 
-[Data pipeline](#dataset-construction) · [Model](#model) · [Results](#experimental-results) · [Application](#recommendation-prototype) · [Code and tests](#code-and-tests)
+[Data pipeline](#dataset-construction) · [Model](#model) · [Results](#experimental-results) · [Application](#recommendation-prototype) · [Code and tests](#code-and-tests) · [Data access](#data-and-model-availability)
 
 ## Research question and contributions
 
@@ -68,7 +68,7 @@ A multimodal Transformer exchanges information between text and image features. 
 
 Early fusion combines projected features before session encoding. In the late-fusion experiment, the item-ID and content branches score candidates separately; learned weights combine their scores before the price-dependent adjustment.
 
-[Architecture and scoring details](docs/methodology.md) · [Fusion implementation](grocery/fusion.py) · [Catalog alignment and model excerpts](models/README.md)
+[Full model implementation](model.py) · [Training entry point](main.py) · [Architecture and scoring details](docs/methodology.md) · [Fusion implementation](grocery/fusion.py)
 
 ## Experimental results
 
@@ -142,7 +142,7 @@ For example, the recorded local inference for session `[2267]` returned `[5104, 
 
 [Five recorded recommendation cases](demo_assets/README.md) · [Prototype implementation and verification](docs/prototype.md)
 
-The prototype checkpoint's training epoch is unverified; these interface checks are separate from the late-fusion benchmark. The full application uses local model and data assets, while the public repository provides the project-specific implementation and research evidence.
+The prototype checkpoint's training epoch is unverified; these interface checks are separate from the late-fusion benchmark. The full application uses separately maintained data assets and trained weights. Its complete model and application source are available in this repository.
 
 ## Code and tests
 
@@ -152,6 +152,8 @@ The prototype checkpoint's training epoch is unverified; these interface checks 
 | Sessionization, temporal split and item alignment | [grocery/sessions.py](grocery/sessions.py) |
 | Text/image feature extraction and PCA | [grocery/features.py](grocery/features.py) |
 | Early and late fusion | [grocery/fusion.py](grocery/fusion.py) |
+| Full neural architecture and training/evaluation | [model.py](model.py), [main.py](main.py) |
+| Session batching and tensor preparation | [util.py](util.py) |
 | Inference and interface | [predict.py](predict.py), [app.py](app.py) |
 | Automated offline checks | [tests/](tests/) |
 | Research documentation and outputs | [docs/](docs/), [results/](results/), [notebooks/](notebooks/) |
@@ -166,7 +168,21 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-For the full local prototype, see the [runtime asset requirements](docs/prototype.md#local-runtime). The complete original training code, notebooks, checkpoint and product assets are maintained in the research archive; they are not distributed in this public checkout.
+### Run the application
+
+Clone the repository and install the dependencies above. Obtain the runtime assets described in [Data and model availability](#data-and-model-availability), then place them at the paths listed in the [setup guide](docs/prototype.md#local-runtime). From the repository root, with the default fusion setting:
+
+```bash
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+The original model, training entry point, batching utilities, inference code and application are included without algorithm changes. The historical training entry point retains its original Colab checkpoint paths; see the [evaluation protocol](docs/methodology.md) before reproducing training.
+
+## Data and model availability
+
+The processed Grocery dataset, trained checkpoint, product metadata and image collection are maintained separately to keep the repository lightweight and respect the original data usage terms. Researchers and recruiters interested in running the application or reproducing the experiments can [contact me through GitHub](https://github.com/Lacdayne) to request the available research artifacts. Raw reviews and product metadata are also available from the [original dataset provider](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/).
+
+[Required files and directory layout](docs/prototype.md#local-runtime) · [Checkpoint details](models/README.md) · [Dataset format](datasets/README.md)
 
 ## Research references
 

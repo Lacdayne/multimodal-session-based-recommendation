@@ -28,9 +28,6 @@
 *.pptx
 
 # Local research files and handoff records
-/main.py
-/model.py
-/util.py
 /AGENTS.md
 /CODEX_CONTEXT.md
 /CHECKLIST.md

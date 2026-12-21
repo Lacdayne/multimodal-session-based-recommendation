@@ -37,11 +37,10 @@ The prototype uses the default baseline interface, which expects seven model out
 
 ## Local runtime
 
-The original files are published for review. Importing `predict.py` immediately loads the model and assets. A public checkout can run the [independent checks](../README.md) but cannot launch the full UI. The original local environment also needs the following files.
+The original files are published for review. Importing `predict.py` immediately loads the model and assets. A public checkout can run the [independent checks](../README.md). Launching the full UI also requires the following runtime assets.
 
 | Path from project root | Purpose |
 | --- | --- |
-| `model.py` | The matching local model class and distance function |
 | [`datasets/Amazon_Grocery_Custom/`](../datasets/README.md) | Training tuple and four precomputed feature matrices |
 | [`models/best_model_gorcery.pth`](../models/README.md) | The original trained weights and their recorded checksum |
 | [`demo_assets/`](../demo_assets/README.md) | Catalog CSV and the two product ID maps |
