@@ -1,31 +1,164 @@
-# Multimodal Session-Based Recommendation
+# Multimodal Session-Based Recommendation for E-commerce
 
-How do you rank the next grocery product when a shopper has viewed just one item? In the test set, **9,644 of 11,809 examples** have only one product in the input. I used Amazon reviews to approximate sessions and studied how product descriptions, photos and prices complement item history.
+Undergraduate thesis project · Information Systems · 2026
 
-I built the Grocery dataset, compared feature-level and score-level fusion in PyTorch, and connected the trained model to a Streamlit catalog. In a separate ablation study, removing text reduced MRR@10 by **0.66 percentage points**, the largest drop of the three signals.
+A grocery recommendation system that ranks the next product from a user's current session, combining item history with product descriptions, images and price information. I constructed the dataset from Amazon reviews, developed a multimodal feature pipeline, investigated fusion strategies and integrated the trained model into a Streamlit shopping interface.
 
-| Catalog | Next-item examples | Hit@10 | MRR@10 | nDCG@10 |
+| Source reviews | Final catalog | Next-item examples | Hit@10 | MRR@10 |
 | ---: | ---: | ---: | ---: | ---: |
-| 8,844 products | 127,214 | 43.36% | 38.10% | 39.40% |
+| 5,074,160 | 8,844 | 127,214 | 43.36% | 38.10% |
 
-The scores come from epoch index 6 of the late-fusion run. The training script selected checkpoints using test metrics. [Evaluation protocol](docs/methodology.md) · [Experiment records](notebooks/README.md) · [Five example rankings](demo_assets/README.md)
+[Data pipeline](#dataset-construction) · [Model](#model) · [Results](#experimental-results) · [Application](#recommendation-prototype) · [Code and tests](#code-and-tests)
 
-## Code
+## Research question and contributions
 
-| Start here | What to look for |
+Can product content improve next-item recommendation when the interaction history is short? This is particularly relevant to Grocery, where descriptions convey ingredients, brands and product variants. In the constructed test set, 81.7% of input sequences contain a single item.
+
+The project covers four main areas:
+
+- **Dataset construction.** Processed the original review and metadata files, constructed dated sessions, applied iterative k-core filtering, split sequences chronologically and verified product images. Remapped catalog IDs consistently across the dataset and feature matrices.
+- **Multimodal learning.** Extracted text and visual embeddings with Sentence-BERT and CLIP, reduced their dimensions with PCA, and encoded price levels. Adapted a session-based architecture to the Grocery catalog and investigated feature-level and score-level fusion.
+- **Experimental analysis.** Evaluated next-item ranking with Hit@K, MRR@K and nDCG@K; conducted modality ablations and analyzed learning curves, embedding similarities and product distributions.
+- **Application.** Connected a trained checkpoint to a Streamlit catalog that updates Top-K recommendations as the user's session changes.
+
+## Dataset construction
+
+**Amazon_Grocery_Custom** was derived from the Grocery and Gourmet Food subset of [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/). Reviews were used as dated interaction events; product descriptions, images and prices came from metadata. The sessions approximate shopping activity rather than actual browsing logs.
+
+```text
+Amazon reviews + product metadata
+    → Metadata cleaning and interaction matching
+    → Reviewer-day session construction and k-core filtering
+    → Chronological split and next-item examples
+    → Image validation and catalog remapping
+    → Text, image and price features
+```
+
+| Processing stage | Retained data |
+| --- | ---: |
+| Eligible products after metadata cleaning | 71,486 |
+| Matched review interactions | 2,956,988 |
+| Reviewer-day sequences with at least two items | 353,734 |
+| Sessions after k-core filtering | 321,045 |
+| Training-catalog products before image validation | 16,649 |
+| Products with valid images | **8,844** |
+
+| Final dataset | Train | Validation | Test |
+| --- | ---: | ---: | ---: |
+| Next-item examples | 90,049 | 25,356 | 11,809 |
+
+![Original dataset preprocessing figure](results/figures/data_preprocessing.png)
+
+The final dataset contains one target per example. Image filtering preserves the target and removes examples that no longer have a usable prefix. The four runtime feature matrices each have 8,844 rows and 128 dimensions.
+
+[Detailed construction and feature checks](docs/dataset_construction.md) · [Data formats](datasets/README.md) · [Preprocessing code](grocery/) · [Original experiment record](notebooks/README.md)
+
+## Model
+
+![Multimodal recommendation architecture](results/figures/architecture.png)
+
+| Signal | Representation |
 | --- | --- |
-| [Catalog preparation](grocery/catalog.py) | Parse prices and metadata, validate images and derive price levels. |
-| [Session construction](grocery/sessions.py) | Group dated events, filter rare items, split by time and keep targets aligned when remapping IDs. |
-| [Feature extraction](grocery/features.py) | Batch CLIP inference, preserve product order and reduce each modality to 128 dimensions. |
-| [PyTorch fusion](grocery/fusion.py) | Compare weighted feature fusion with a learned combination of two candidate score matrices. [Model excerpts](models/README.md) show how the two branches align. |
-| [Inference](predict.py) · [Streamlit UI](app.py) | Load a checkpoint, map the current session to tensors, exclude seen items and display ranked products. |
+| Interaction history | Learned item embeddings and session attention |
+| Product text | Sentence-BERT (all-MiniLM-L6-v2), 384 → 128 dimensions |
+| Product image | CLIP ViT-B/32, 512 → 128 dimensions |
+| Price | Discrete price levels and Gaussian representations |
 
-The [public tests](tests/) run offline. The full Streamlit app also needs the local model, checkpoint, feature matrices and catalog assets. [Prototype setup](docs/prototype.md)
+A multimodal Transformer exchanges information between text and image features. Contrastive learning supplements the next-item prediction objective, while session attention pools the observed items. The price branch uses Wasserstein-based attention to represent price preferences.
+
+Early fusion combines projected features before session encoding. In the late-fusion experiment, the item-ID and content branches score candidates separately; learned weights combine their scores before the price-dependent adjustment.
+
+[Architecture and scoring details](docs/methodology.md) · [Fusion implementation](grocery/fusion.py) · [Catalog alignment and model excerpts](models/README.md)
+
+## Experimental results
+
+### Next-item ranking
+
+The following values are from epoch index 6 of the archived late-fusion run, selected by MRR@10. All metrics are reported from the same epoch.
+
+| Cutoff | Hit@K (%) | MRR@K (%) | nDCG@K (%) |
+| --- | ---: | ---: | ---: |
+| 1 | 35.12 | 35.12 | 35.12 |
+| 5 | 42.23 | 37.95 | 39.03 |
+| 10 | **43.36** | **38.10** | **39.40** |
+| 20 | 44.48 | 38.18 | 39.68 |
+
+Increasing K from 10 to 20 adds 1.12 percentage points to the hit rate but only 0.08 points to MRR: most of the reciprocal-rank contribution comes from the first few recommendations.
+
+[15-epoch training record](results/late_fusion_epoch_metrics.csv) · [Metric definitions and verification](results/README.md#verify-the-reported-epoch)
+
+### Modality ablation
+
+This is a separate experiment with late fusion disabled. Changes are measured against the full configuration of that experiment.
+
+| Configuration | MRR@10 (%) | nDCG@10 (%) | Δ MRR@10 (pp) |
+| --- | ---: | ---: | ---: |
+| Full model | **37.50** | **38.65** | — |
+| Without text | 36.84 | 38.12 | −0.66 |
+| Without images | 37.36 | 38.51 | −0.14 |
+| Without price | 37.45 | 38.64 | −0.05 |
+
+![Original modality ablation comparison](results/figures/ablation_comparison.png)
+
+Text removal produces the largest observed reduction in ranking quality. Images and price provide smaller gains in these runs. The differences should be interpreted descriptively: repeated-seed confidence intervals are not available.
 
 <details>
-<summary>Run the 11 offline tests</summary>
+<summary>Training behavior and feature analysis</summary>
 
-Use Python 3.12 in a fresh virtual environment. The first command installs the CPU build of PyTorch on Linux.
+![MRR@10 over training epochs for the ablation configurations](results/figures/mrr_by_epoch.png)
+
+The curves rise rapidly in the early epochs, then fluctuate within a narrower range.
+
+![Training loss across the experimental configurations](results/figures/training_loss.png)
+
+Loss continues to decrease after ranking performance begins to flatten.
+
+![Original cosine similarity heatmap](results/figures/similarity_heatmap.png)
+
+The heatmap illustrates differences in content similarity across query products and candidates; it is not a ranking-accuracy measure.
+
+[All nine original research figures, experiment tables and interpretations](results/README.md)
+
+</details>
+
+### Evaluation scope
+
+The tables preserve the original logged and thesis results. The historical training script selected checkpoints using test metrics and counted 95 test examples twice in its final batch. Previously published baseline scores are provided as literature context, not as a controlled comparison on the same split. The complete [evaluation protocol](docs/methodology.md#what-limits-reproducibility) documents these limitations.
+
+## Recommendation prototype
+
+The Streamlit prototype connects the catalog to the ranking model. A user can open products, add items to a session, change the recommendation cutoff and filter previously seen products. The interface maps ranked internal IDs back to product cards.
+
+Recorded local verification included:
+
+| Check | Result |
+| --- | --- |
+| Catalog and images | 8,844 consistent catalog IDs and decodable product images |
+| Checkpoint loading | All 119 state entries matched |
+| CPU inference | Five built-in sessions returned distinct, finite, score-ordered Top-5 results |
+| Browser interaction | Catalog images, session updates, product selection and Top-K display verified |
+
+For example, the recorded local inference for session `[2267]` returned `[5104, 4515, 6062, 3531, 5723]`, placing the held-out target `5723` at rank 5.
+
+[Five recorded recommendation cases](demo_assets/README.md) · [Prototype implementation and verification](docs/prototype.md)
+
+The prototype checkpoint's training epoch is unverified; these interface checks are separate from the late-fusion benchmark. The full application uses local model and data assets, while the public repository provides the project-specific implementation and research evidence.
+
+## Code and tests
+
+| Component | Location |
+| --- | --- |
+| Metadata processing, image checks and price features | [grocery/catalog.py](grocery/catalog.py) |
+| Sessionization, temporal split and item alignment | [grocery/sessions.py](grocery/sessions.py) |
+| Text/image feature extraction and PCA | [grocery/features.py](grocery/features.py) |
+| Early and late fusion | [grocery/fusion.py](grocery/fusion.py) |
+| Inference and interface | [predict.py](predict.py), [app.py](app.py) |
+| Automated offline checks | [tests/](tests/) |
+| Research documentation and outputs | [docs/](docs/), [results/](results/), [notebooks/](notebooks/) |
+
+The public suite contains 11 tests covering metadata preparation, session construction, filtering, ID alignment, image validation, PCA dimensions and fusion arithmetic. Encoder tests use fixtures and do not need pretrained weights.
+
+Run the public tests with Python 3.12 in a fresh environment (CPU PyTorch installation shown for Linux):
 
 ```bash
 python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
@@ -33,85 +166,13 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-The tests use small fixtures, so they need no Amazon files or pretrained weights. One [end-to-end data test](tests/test_pipeline.py) starts with gzipped records and checks which product becomes the target. The [feature tests](tests/test_features.py) check batch order, projection dimensions and the weights assigned to the two score branches.
+For the full local prototype, see the [runtime asset requirements](docs/prototype.md#local-runtime). The complete original training code, notebooks, checkpoint and product assets are maintained in the research archive; they are not distributed in this public checkout.
 
-</details>
+## Research references
 
-## From reviews to sessions
+This project is my undergraduate research on multimodal recommendation for the Grocery domain. The model builds on the encoder and price-aware modeling approach of Zhang et al.; the project-specific data pipeline, catalog adaptation, fusion experiments, analysis and application are described above.
 
-I processed 5,074,160 reviews and grouped events by reviewer and calendar day. Each sequence supplies one target, the last reviewed product. This approximates shopping sessions using review activity. The dataset contains no browsing logs.
+- Zhang et al. *Beyond Co-Occurrence: Multi-Modal Session-Based Recommendation*. IEEE TKDE, 2024. [Paper](https://doi.org/10.1109/TKDE.2023.3309995).
+- Ni, Li and McAuley. *Justifying Recommendations using Distantly-Labeled Reviews and Fine-Grained Aspects*. EMNLP-IJCNLP, 2019. [Paper](https://aclanthology.org/D19-1018/).
 
-I split the sessions by time, excluded unseen items from validation and test, then checked image availability. Of 16,649 training-catalog products, 8,844 had usable images. If a target lacked an image, I dropped the example to avoid changing what the model had to predict.
-
-| Split | Train | Validation | Test |
-| --- | ---: | ---: | ---: |
-| Examples | 90,049 | 25,356 | 11,809 |
-| Single-item prefixes | 71,275 | 20,412 | 9,644 |
-
-<details>
-<summary>Filtering stages and feature similarities</summary>
-
-![Session counts followed by the final example counts](results/figures/data_preprocessing.png)
-
-The first three bars count sessions. The last three count next-item examples after filtering.
-
-![Cosine similarities for five query products and eight candidates](results/figures/similarity_heatmap.png)
-
-The same candidates are close to the first query but much less similar to the second. Ranking also depends on session context and price.
-
-</details>
-
-[Dataset construction](docs/dataset_construction.md) · [Split and feature checks](datasets/README.md) · [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/)
-
-## Model
-
-![Item history, text and image, and price branches of the recommendation model](results/figures/architecture.png)
-
-I encoded product descriptions with MiniLM (384 dimensions) and images with CLIP ViT-B/32 (512 dimensions). I used separate PCA projections to reduce each to 128 dimensions. A Transformer combines product content, while a separate branch learns from item IDs.
-
-In late fusion, each branch scores all candidates. Two learned weights combine those scores before a price-dependent adjustment. The figure shows the conceptual design. [Implementation details and research credits](docs/methodology.md) explain how the scoring code differs from the diagram.
-
-## Results
-
-### Late fusion
-
-| Epoch index 6 | Hit@K | MRR@K | nDCG@K |
-| --- | ---: | ---: | ---: |
-| K = 10 | 43.36% | 38.10% | 39.40% |
-| K = 20 | 44.48% | 38.18% | 39.68% |
-
-Doubling the list length added **1.12 percentage points** to Hit@K and **0.08 points** to MRR. The extra hits occurred further down the list, where reciprocal rank gives them less weight. [Check the reported scores](results/README.md#verify-the-reported-epoch) · [Full epoch log](results/late_fusion_epoch_metrics.csv)
-
-### Which signals mattered?
-
-This was a separate experiment without late fusion. All changes below use its full model as the reference.
-
-| Configuration | MRR@10 | Change in points | nDCG@10 |
-| --- | ---: | ---: | ---: |
-| Full model | **37.50%** | — | **38.65%** |
-| Without text | 36.84% | −0.66 | 38.12% |
-| Without images | 37.36% | −0.14 | 38.51% |
-| Without price | 37.45% | −0.05 | 38.64% |
-
-![MRR and nDCG at 10 and 20 for four modality configurations](results/figures/ablation_comparison.png)
-
-Text removal produced the largest drop. The price ablation changed MRR@10 by just 0.05 points. In the final catalog, 84.1% of products share the first three price levels. Testing finer bins on validation data could help distinguish a weak signal from a coarse encoding.
-
-<details>
-<summary>MRR@10 over 15 epochs</summary>
-
-![The four ablation curves rise quickly and converge to a narrow range](results/figures/mrr_by_epoch.png)
-
-The curves cross several times. No repeated-seed confidence intervals are available.
-
-</details>
-
-## What changes in the demo?
-
-For session `[2267]`, the local app ranked the held-out product `5723` fifth. A three-slot display would miss it. [See all five example sessions](demo_assets/README.md) and their ranked outputs.
-
-The demo hides previously seen products by default. The offline evaluation allows repeats. In **1,959 of 11,809 test examples (16.6%)**, the target already occurs in the input. A recommendation list for discovering new products therefore serves a different purpose from one that also allows repeat purchases.
-
-The original evaluation counted 95 examples twice in its final batch. The tables retain the logged scores. The demo checkpoint loads successfully, but its training epoch is unverified.
-
-[Full results and nine figures](results/README.md) · [Methodology and sources](docs/methodology.md) · [Local demo checks](docs/prototype.md)
+[Research credits and implementation provenance](docs/methodology.md#code-provenance-and-research-credits)
