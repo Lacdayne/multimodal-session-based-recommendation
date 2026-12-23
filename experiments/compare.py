@@ -1,5 +1,6 @@
 """Compare two training-set frequency rules and the archived demo on one test split."""
 
+import argparse
 from collections import Counter, defaultdict
 import csv
 import sys
@@ -37,12 +38,15 @@ def rank(top, target):
 
 
 @torch.inference_mode()
-def checkpoint_ranks(model, test, batch_size=256):
+def checkpoint_ranks(model, test, batch_size=256, *, reference=None):
     if model.training or model.fusion_mode != "baseline":
         raise ValueError("Expected the archived demo in evaluation mode")
     ranks = []
     for items, targets in test.batches(batch_size, "cpu"):
         scores, _ = model(items)
+        if reference is not None:
+            expected, _ = reference(items)
+            torch.testing.assert_close(scores, expected, atol=0, rtol=0)
         ranks.extend(target_ranks(scores, targets).clamp_max(K + 1).tolist())
     return ranks
 
@@ -68,10 +72,21 @@ def histograms(train, test, demo_ranks):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-cache", action="store_true",
+                      help="Require exact agreement on every CPU score before reporting ranks")
+    mode.add_argument("--cached", action="store_true", help="Reuse the frozen catalog across batches")
+    args = parser.parse_args()
     train = read_split(DATA / "train.txt")
     test = read_split(DATA / "test.txt", train.catalog)
     demo = load_demo(device="cpu")
-    counts = histograms(train, test, checkpoint_ranks(demo, test))
+    reference = demo if args.verify_cache else None
+    if args.cached or args.verify_cache:
+        from .cached import CachedDemo
+        demo = CachedDemo(demo)
+    ranks = checkpoint_ranks(demo, test, reference=reference)
+    counts = histograms(train, test, ranks)
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["group", "method", "examples", *[f"rank{i}" for i in range(1, K+1)], "miss"])
     for (group, method), bins in sorted(counts.items()):

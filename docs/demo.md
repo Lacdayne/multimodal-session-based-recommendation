@@ -2,6 +2,16 @@
 
 [Project](../README.md) · [Storefront](../demo/app.py) · [Scoring](../grocery/inference.py) · [Evaluation protocol](methodology.md)
 
+## Build a session
+
+[Download the session explorer](https://github.com/Lacdayne/multimodal-session-based-recommendation/raw/main/demo/explorer.html) and open it in a browser. If GitHub shows the [source](../demo/explorer.html), select **Download raw file**. The page works offline and requires no installation.
+
+Start with the two chocolate bars. The chili almond bar appears at rank four even though it is already in the basket. Turn on **Hide previously seen products** to see the replacement. Try **Reverse order** to compare the two lists or **Clear** to start over.
+
+The explorer covers all 584 ordered inputs of one to three products chosen from eight items, with repetition allowed. I [scored these combinations](../experiments/explorer.py) against the full catalog with the frozen demo checkpoint and saved the top 10 plus one extra candidate per input position. The browser filters these saved lists. The combinations illustrate model behavior and have no assigned test targets.
+
+The [five held-out examples](#recorded-sessions) below include the actual next product. For live predictions on arbitrary products, use Streamlit with the [local assets](#local-assets).
+
 ## Setup
 
 **Offline replay.** Download [the single HTML file](../demo/index.html) with **Download raw file** and open it locally. Try the fifth session at Top 5, then toggle **Hide previously seen items**. No installation or account is required.
@@ -55,8 +65,47 @@ The original demo state has 119 entries, 11,809,478 float32 values and a file si
 
 For a future validation-selected checkpoint, set `GROCERY_CHECKPOINT` to its path before starting the app. The app uses its recorded fusion mode. This requires the same Grocery data files. The offline examples remain the original reference cases.
 
+## CPU inference
+
+The original demo encodes the catalog on every request. For a fixed model and catalog, the image and text encoding is identical across sessions. The [optional CPU wrapper](../experiments/cached.py) computes that table once. The session representation, price adjustment, ranking and repeat filter still use each new input.
+
+| CPU top 10, batch size 1 | Median | 95th percentile |
+| --- | ---: | ---: |
+| Original demo | 1,891.1 ms | 3,001.1 ms |
+| Reuse catalog features | 12.4 ms | 46.7 ms |
+
+The [benchmark](../experiments/latency.py) ran in one shared Linux environment on an AMD EPYC 9V74 with three PyTorch threads. After five warm-up calls per path, it timed six passes through the five examples, alternating the execution order each pass. Each of the 30 calls per path included ranking all 8,844 products and returning ten IDs and scores. All lists matched the recorded top ten.
+
+On the full test split, all **104,438,796** CPU scores matched exactly between the two paths (11,809 examples × 8,844 products, batch size 256). The aggregate rank counts also matched.
+
+The timings exclude model loading, the one-time **2.96 s** catalog computation, network traffic and UI rendering. The combined process peaked at 739 MiB of resident memory. [Individual measurements](../results/checks/latency.json) describe this run only. The original Streamlit app still uses its existing scoring path.
+
+With the [local assets](#local-assets), reuse one instance across requests. Rebuild it whenever the weights, features or catalog change. It supports the baseline CPU demo with both modalities present.
+
+```python
+from experiments.cached import CachedDemo
+from grocery.inference import load_demo, recommend
+
+ranker = CachedDemo(load_demo())
+print(recommend(ranker, [4945, 5109], k=5))
+print(recommend(ranker, [2267], k=5, hide_seen=True))
+```
+
+### Reproduce the checks
+
+Follow the [CPU setup](../results/checks/README.md#repeat-the-inference-pass-with-local-assets) including the test split and input digest check. The verification pass compares the two full score matrices in each batch with zero tolerance. The final command checks the aggregate ranks against the original inference pass.
+
+```bash
+python -m experiments.explorer --check
+python -m experiments.latency
+python -m experiments.compare --verify-cache > /tmp/grocery-verified.csv
+diff -u results/checks/rank_counts.csv /tmp/grocery-verified.csv
+```
+
 ## Verification
 
-The public replay was checked for all 30 combinations of five sessions, three cutoffs and two filtering policies. With the private CPU checkpoint, the five full and filtered rankings agreed with the recordings. The storefront checks covered nine initial cards, a change from five to three recommendations, switching the seen-item filter, clearing the session and adding a product.
+I checked the session explorer at 375 and 1,180 pixels wide. At each width, all 3,504 combinations of session, cutoff and repeat policy matched their recorded lists after filtering. The [public checks](../tests/test_explorer.py) verify the available sessions, labels, backfill candidates, timing summaries and agreement with the original examples.
+
+The original replay was checked for all 30 combinations of five sessions, three cutoffs and two filtering policies. With the private CPU checkpoint, the five full and filtered rankings agreed with the recordings. The storefront checks covered nine initial cards, a change from five to three recommendations, switching the seen-item filter, clearing the session and adding a product.
 
 For a walkthrough or an access request, [email me](mailto:chuhoalac@gmail.com?subject=Grocery%20recommendation%20project) with your intended use. Availability depends on redistribution permissions.
