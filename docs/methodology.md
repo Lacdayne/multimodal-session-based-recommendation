@@ -52,7 +52,7 @@ The [archived GitHub snapshot](https://github.com/Lacdayne/multimodal-session-ba
 | Validation | Catalog arrays lacked the zero entry | [Split reader](../grocery/data/batches.py) verifies an in-memory padded copy against the training catalog |
 | Batching | 11,904 positions for 11,809 test examples | 92 full batches and a final batch of 33. Each row appears once |
 | Model state | Evaluation mode could persist into the next epoch | Each training epoch calls `train()`. Evaluation restores the previous mode |
-| Reporting | Repeated metric conversion and best-score updates | [Evaluation](../grocery/evaluation.py) returns fractions once. Only the historical tables use a percentage scale |
+| Reporting | Repeated metric conversion and best-score updates | [Evaluation](../grocery/evaluation.py) returns fractions once. The results pages display percentages |
 | Serving | Separate unpacking for seven and nine outputs | One score matrix and auxiliary loss for every mode. New checkpoints carry the selected fusion mode |
 
 ### Feature initialization
@@ -91,9 +91,13 @@ python -m grocery.evaluation --checkpoint runs/grocery/best.pt
 
 The trainer refuses to reuse an existing run directory. The run stores an epoch log, the selected weights, fusion mode, seed, batch size, epoch and validation score. The evaluation command rejects the raw demo checkpoint. The historical test set has already informed past model selection. Reusing it cannot create a fresh independent holdout.
 
-## What remains open
+## Follow-up checks
 
-In 81.7% of test examples the input contains a single product. A same-split comparison with simple item-to-item transition counts would help separate the value of longer sequences from frequent product pairs. The [literature comparison](../results/tables/literature_comparison_reported.csv) does not provide that control. No repeat-seed intervals or online conversion data are available.
+In 81.7% of test examples the input contains a single product. I compared the frozen demo with popularity and a last-item frequency rule on the [same test split](../results/checks/README.md#same-split-comparison). For single-item inputs the demo recorded 4,307 hits at 10 against 4,087 for the last-item rule. For longer inputs it recorded 778 against 735. The two methods differ in several ways, so these results cannot isolate the effect of sequence length or item order.
+
+I also checked [price lookup, contrastive negatives, input order and price distance](../results/checks/README.md#model-checks). The alternative functions live in [experiments](../experiments/probes.py). Neither the training code nor the demo imports them. Evaluating their effect on ranking quality would require separately trained models and a fresh holdout.
+
+The [literature comparison](../results/tables/literature_comparison_reported.csv) uses figures reported by other authors. No repeat-seed intervals or online conversion data are available.
 
 ## Research credits
 

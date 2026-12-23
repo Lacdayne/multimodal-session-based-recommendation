@@ -27,6 +27,15 @@ class EvidenceTests(unittest.TestCase):
         for g, difference in (("matched", -42), ("unmatched", 305), ("all", 263)):
             self.assertEqual(scores(rows[g, "demo"])[0] - scores(rows[g, "transition"])[0], difference)
 
+    def test_project_overview_matches_the_published_bins(self):
+        rows = read_counts()
+        page = (CHECKS.parents[1] / "README.md").read_text(encoding="utf-8")
+        for method in ("popularity", "transition", "demo"):
+            hits, hit, mrr, ndcg = scores(rows["all", method])
+            self.assertIn(f"| {hits:,} | {hit:.2%} | {mrr:.2%} | {ndcg:.2%} |", page)
+        gain = scores(rows["all", "demo"])[1] - scores(rows["all", "transition"])[1]
+        self.assertIn(f"{100 * gain:.2f} percentage points", page)
+
     def test_corrupt_partition_fails_even_with_correct_total(self):
         with (CHECKS / "rank_counts.csv").open(newline="") as src:
             rows = list(csv.reader(src))

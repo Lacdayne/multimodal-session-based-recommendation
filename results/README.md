@@ -2,6 +2,8 @@
 
 [Project overview](../README.md) · [Training history](runs/index.csv) · [Evaluation protocol](../docs/methodology.md) · [Thesis figures](figures/README.md)
 
+This page preserves the thesis results. The [separate inference report](checks/README.md) compares the archived demo checkpoint with two frequency rules and includes the counts needed to recalculate the metrics.
+
 ## Training history
 
 The [run index](runs/index.csv) summarizes **11 saved runs across 74 epochs**. Each indexed run has a recorded configuration plus a training loss and 12 ranking metrics for every epoch. The index covers the logs available for inspection. The thesis also reports configurations for which only summary values or plots remain.

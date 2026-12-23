@@ -86,7 +86,7 @@ I grouped the stored test rows by prefix length and checked two properties. A re
 | Two or more | 2,165 | 101 | 561 |
 | **Total** | **11,809** | **1,959** | **4,673** |
 
-The [demo](demo.md#recorded-sessions) keeps seen products eligible because hiding them rules out 16.6% of targets. The 39.6% training overlap compares only item IDs. Different shoppers can produce the same sequence. A more informative follow-up would report ranking quality separately for familiar and unseen sequences.
+The [demo](demo.md#recorded-sessions) keeps seen products eligible because hiding them rules out 16.6% of targets. The 39.6% training overlap compares only item IDs. Different shoppers can produce the same sequence. I split the [ranking comparison](../results/checks/README.md#where-the-gain-comes-from) by exact matches of the ordered input and target. The demo recorded 4,535 hits in 4,673 matched examples and 550 in 7,136 unmatched examples at a cutoff of ten.
 
 <details>
 <summary>Check the counts with the local splits</summary>
