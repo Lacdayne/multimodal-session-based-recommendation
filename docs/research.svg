@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="334" viewBox="0 0 1040 334" role="img" aria-labelledby="title description">
+  <title id="title">Two Grocery thesis experiments</title>
+  <desc id="description">Late fusion peaks at 38.10 percent MRR at 10 at epoch index 6. In a separate study without late fusion, omitting text reduces MRR at 10 by 0.66 percentage points, images by 0.14 and price by 0.05.</desc>
+  <rect width="1040" height="334" rx="16" fill="#f6f8f5"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#15352f">
+    <path d="M555 25 V309" stroke="#c8d7d1"/>
+    <g font-size="14" font-weight="bold" fill="#086a56" letter-spacing="1.6">
+      <text x="30" y="34">LATE FUSION</text>
+      <text x="589" y="34">ABLATION WITHOUT LATE FUSION</text>
+    </g>
+    <g font-size="23" font-weight="bold">
+      <text x="30" y="66">MRR@10 across 15 epochs</text>
+      <text x="589" y="66">MRR@10 drop by input removed</text>
+    </g>
+    <path d="M75 268 H509" stroke="#ccd8d4"/>
+    <text x="61" y="273" text-anchor="end" font-size="16" fill="#48625e">34%</text>
+    <path d="M75 186 H509" stroke="#ccd8d4"/>
+    <text x="61" y="191" text-anchor="end" font-size="16" fill="#48625e">36%</text>
+    <path d="M75 104 H509" stroke="#ccd8d4"/>
+    <text x="61" y="109" text-anchor="end" font-size="16" fill="#48625e">38%</text>
+    <text x="75" y="292" font-size="16" text-anchor="middle" fill="#48625e">0</text>
+    <text x="137" y="292" font-size="16" text-anchor="middle" fill="#48625e">2</text>
+    <text x="199" y="292" font-size="16" text-anchor="middle" fill="#48625e">4</text>
+    <text x="261" y="292" font-size="16" text-anchor="middle" fill="#48625e">6</text>
+    <text x="323" y="292" font-size="16" text-anchor="middle" fill="#48625e">8</text>
+    <text x="385" y="292" font-size="16" text-anchor="middle" fill="#48625e">10</text>
+    <text x="447" y="292" font-size="16" text-anchor="middle" fill="#48625e">12</text>
+    <text x="509" y="292" font-size="16" text-anchor="middle" fill="#48625e">14</text>
+    <text x="292" y="318" font-size="16" text-anchor="middle" fill="#48625e">Epoch index</text>
+    <polyline fill="none" stroke="#08755d" stroke-width="3.5" stroke-linejoin="round" points="75,260.86 106,165.07 137,163.00 168,144.34 199,129.05 230,130.07 261,99.75 292,140.95 323,136.51 354,127.78 385,133.58 416,135.63 447,142.44 478,142.76 509,110.84"/>
+    <circle cx="75" cy="260.86" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 0 · 34.17%</title></circle>
+    <circle cx="106" cy="165.07" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 1 · 36.51%</title></circle>
+    <circle cx="137" cy="163.00" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 2 · 36.56%</title></circle>
+    <circle cx="168" cy="144.34" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 3 · 37.02%</title></circle>
+    <circle cx="199" cy="129.05" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 4 · 37.39%</title></circle>
+    <circle cx="230" cy="130.07" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 5 · 37.36%</title></circle>
+    <circle cx="261" cy="99.75" r="6" fill="#be4c1e" stroke="#f6f8f5" stroke-width="1.5"><title>Index 6 · 38.10%</title></circle>
+    <circle cx="292" cy="140.95" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 7 · 37.10%</title></circle>
+    <circle cx="323" cy="136.51" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 8 · 37.21%</title></circle>
+    <circle cx="354" cy="127.78" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 9 · 37.42%</title></circle>
+    <circle cx="385" cy="133.58" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 10 · 37.28%</title></circle>
+    <circle cx="416" cy="135.63" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 11 · 37.23%</title></circle>
+    <circle cx="447" cy="142.44" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 12 · 37.06%</title></circle>
+    <circle cx="478" cy="142.76" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 13 · 37.05%</title></circle>
+    <circle cx="509" cy="110.84" r="4" fill="#08755d" stroke="#f6f8f5" stroke-width="1.5"><title>Index 14 · 37.83%</title></circle>
+    <text x="261" y="89" font-size="17" font-weight="bold" fill="#a23a11" text-anchor="middle">38.10%</text>
+    <text x="589" y="95" fill="#48625e" font-size="17">All three inputs together scored 37.50%.</text>
+    <text x="589" y="139" font-size="18" font-weight="bold">Text</text>
+    <rect x="662" y="123" width="254.10" height="20" rx="3" fill="#08755d"/>
+    <text x="928.10" y="139" font-weight="bold" font-size="18">0.66 pp</text>
+    <text x="589" y="192" font-size="18" font-weight="bold">Image</text>
+    <rect x="662" y="176" width="53.90" height="20" rx="3" fill="#4c8f7d"/>
+    <text x="727.90" y="192" font-weight="bold" font-size="18">0.14 pp</text>
+    <text x="589" y="245" font-size="18" font-weight="bold">Price</text>
+    <rect x="662" y="229" width="19.25" height="20" rx="3" fill="#4c8f7d"/>
+    <text x="693.25" y="245" font-weight="bold" font-size="18">0.05 pp</text>
+    <text x="589" y="292" fill="#48625e" font-size="16">pp = percentage points</text>
+  </g>
+</svg>

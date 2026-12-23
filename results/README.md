@@ -2,7 +2,11 @@
 
 [Project overview](../README.md) · [Training history](runs/index.csv) · [Evaluation protocol](../docs/methodology.md) · [Thesis figures](figures/README.md)
 
-This page preserves the thesis results. The [separate inference report](checks/README.md) compares the archived demo checkpoint with two frequency rules and includes the counts needed to recalculate the metrics.
+This page preserves the thesis results. The [separate inference report](checks/README.md) compares the archived demo checkpoint with popularity, last-item frequency and basket co-occurrence and includes the counts needed to recalculate the metrics.
+
+[![MRR@10 across the late-fusion run and changes from the separate full ablation configuration](../docs/research.svg)](runs/late_fusion_epoch_metrics.csv)
+
+The left panel uses the [late-fusion log](runs/late_fusion_epoch_metrics.csv). The right panel uses [Table 3](tables/ablation_reported.csv), which has its own reference model. The [original plots](figures/README.md) retain their thesis labels.
 
 ## Training history
 

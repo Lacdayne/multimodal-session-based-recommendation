@@ -39,7 +39,9 @@ During image filtering, I kept the original target only if it had a usable image
 
 The image verification log records **8,844 passes** and **7,805 missing files**. That leaves 53.1% of the training catalog. This filter limits any conclusions about products with missing images. [Filtering figure](../results/figures/data_preprocessing.png)
 
-For example, take the sequence `[tea, rice, oats]` with oats as the target. If only the rice photo is missing, the input becomes `[tea]` and the target stays oats. If the oats photo is missing, the example is discarded. Promoting rice to the target would change the task. [Test for this rule](../tests/test_pipeline.py)
+The order of filtering matters. If the original sequence is `[tea, rice, oats]` and oats never appeared in training, the unseen-item filter runs **before** label construction. The resulting example uses tea to predict rice. The task therefore predicts the last retained item. The archived examples cannot tell us how often this changed the raw last item.
+
+The image filter runs **after** label construction. For example, take the sequence `[tea, rice, oats]` with oats as the target. If only the rice photo is missing, the input becomes `[tea]` and the target stays oats. If the oats photo is missing, the example is discarded. Promoting rice to the target would change the task. [Test for this rule](../tests/test_pipeline.py)
 
 ## Feature alignment
 
@@ -52,7 +54,7 @@ For example, take the sequence `[tea, rice, oats]` with oats as the target. If o
 
 [Model initialization](methodology.md#feature-initialization) is a separate step. The archived feature dimensions here describe the data pipeline.
 
-The model receives price levels, so the distribution of the normalized continuous feature alone cannot explain the price ablation. Of 8,844 products, 7,437 map to levels 1–3. Only 24 distinct non-padding price levels occur.
+The model receives price levels, so the distribution of the normalized continuous feature alone cannot explain the price ablation. Of 8,844 products, 7,437 map to levels 1–3. Only 24 distinct non-padding price levels occur. All products have the same category ID in the exported data, so the category embedding cannot distinguish products. This limits how much we can infer about category-specific price preferences.
 
 The text and image tables match the archived 128-dimensional PCA exports exactly after dropping the padding row. The notebook also exported two concatenations in opposite column orders. The archived intermediate tables have 256 columns, while each runtime table has 128. The two combined runtime tables differ by at most 0.00000382 per entry. Their full conversion history is incomplete, so I treat them as two inputs with nearly identical values.
 

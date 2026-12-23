@@ -22,6 +22,8 @@ For example, the two bars in [example 3](#recorded-sessions) map to IDs 4945 and
 
 Start with the two chocolate bars. The chili almond bar appears at rank four even though it is already in the basket. Turn on **Hide previously seen products** to see the replacement. Try **Reverse order** to compare the two lists or **Clear** to start over.
 
+![Build a two-item session and inspect the top five](../demo/explorer.png)
+
 The explorer covers all 584 ordered inputs of one to three products chosen from eight items, with repetition allowed. I [scored these combinations](../experiments/explorer.py) against the full catalog with the frozen demo checkpoint and saved the top 10 plus one extra candidate per input position. The browser filters these saved lists. The combinations illustrate model behavior and have no assigned test targets.
 
 The [five held-out examples](#recorded-sessions) below include the actual next product. For live predictions on arbitrary products, use Streamlit with the [local assets](#local-assets).

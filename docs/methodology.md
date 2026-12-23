@@ -2,6 +2,15 @@
 
 [Overview](../README.md) · [Data](dataset.md) · [Thesis results](../results/README.md) · [Demo](demo.md)
 
+## Which result belongs to which model?
+
+| Evidence | Model and question | How to read the number |
+| --- | --- | --- |
+| [Thesis, Table 4](../results/README.md#late-fusion) | Late fusion. How did the best logged epoch rank the target? | 43.36% Hit@10 and 38.10% MRR@10 at index 6. Historical selection used test metrics. |
+| [Thesis, Table 3](../results/README.md#modality-ablation) | A separate run family without late fusion. What changed when one input was removed? | The reference is 37.50% MRR@10. Each difference is measured within this family. |
+| [Demo evaluation](../results/checks/README.md) | Archived weights loaded in baseline mode. How does the saved demo compare with counting rules? | 43.06% Hit@10 and 38.08% MRR@10, one pass over 11,809 examples. The training epoch is unknown. |
+| [Current trainer](../grocery/train.py) | Validation-based selection for a future experiment | No new training result has been claimed. |
+
 ## What the ranker computes
 
 The [PyTorch ranker](../grocery/model.py) maps a batch of right-padded sessions to one score per candidate. [Training](../grocery/train.py), [evaluation](../grocery/evaluation.py) and [inference](../grocery/inference.py) use the same [fusion functions](../grocery/fusion.py).
@@ -40,6 +49,21 @@ score    = interest + interest × price_term
 The price term is the squared Wasserstein distance returned by the model. Holding a positive interest score fixed, a larger distance increases the result. The [thesis diagram](../results/figures/architecture.png) shows the three signals conceptually. Equation 30 describes an additive three-weight design. In the archived and public scoring code, only ID and content have independent learned weights. Price scales the combined score.
 
 Product IDs start at one. The price lookup has a padding row, which is removed before scoring. The code rejects any other mismatch in candidate dimensions. During training the loss combines next-item cross-entropy with a contrastive term. During inference the model skips the contrastive calculation.
+
+### From the thesis design to the implementation
+
+The [thesis architecture](../results/figures/architecture.png) illustrates the three signals. The equations below refer to the printed page numbers. For behavior of the public implementation, follow the code links.
+
+| Component | Thesis formulation | Code path |
+| --- | --- | --- |
+| Product content, pp. 23–24 | Projected tokens and four shared tokens | [The encoder](../grocery/model.py) updates the shared tokens first with text and then with images. Each product has its own trainable shared-token rows. |
+| Contrastive term, pp. 24–25, eqs. 13–14 | Temperature-scaled cosine similarity between text and image | `contrastive` uses dot products against two additional feature tables and a top-k log ratio. The diagonal can enter the top-k. [Separate tests](../results/checks/README.md#model-checks) cover a masked alternative. |
+| Session interest, p. 25, eq. 17 | Normalized attention using tanh | `generate_sess_emb` applies sigmoid gates and a linear weight to each item conditioned on the session mean. The sum is invariant to permutations in exact arithmetic. |
+| Price, pp. 26–27, eqs. 20–30 | A negative distance score with its own learned weight | [The scoring implementation](../grocery/fusion.py) applies distance after combining the ID and content scores. Price attention reads the last valid position. |
+
+The Transformer exchanges information between **product features**. It does not encode the entire browsing sequence with positional attention. Reversing a session can change the last product's price context. Holding the last product fixed while permuting earlier items preserves more of the computation.
+
+**Order check.** In the [offline explorer](../demo/explorer.html), I compared distinct pairs of three-item inputs of the form `[A, B, C]` and `[B, A, C]`. All 224 pairs returned the same ordered top ten. Reversing all three items instead changed the ordered top ten for 137 of 224 pairs. These are examples from eight selected products. Agreement on a displayed list need not imply identical raw scores.
 
 ## Historical evidence and current code
 
@@ -93,7 +117,7 @@ The trainer refuses to reuse an existing run directory. The run stores an epoch 
 
 ## Follow-up checks
 
-In 81.7% of test examples the input contains a single product. I compared the frozen demo with popularity and a last-item frequency rule on the [same test split](../results/checks/README.md#same-split-comparison). For single-item inputs the demo recorded 4,307 hits at 10 against 4,087 for the last-item rule. For longer inputs it recorded 778 against 735. The two methods differ in several ways, so these results cannot isolate the effect of sequence length or item order.
+In 81.7% of test examples the input contains a single product. I compared the frozen demo with popularity, a last-item frequency rule and full-session co-occurrence on the [same test split](../results/checks/README.md#same-split-comparison). For single-item inputs the demo recorded 4,307 hits at 10 against 4,087 for the last-item rule. For longer inputs it recorded 778 against 735. The two methods differ in several ways, so these results cannot isolate the effect of sequence length or item order.
 
 I also checked [price lookup, contrastive negatives, input order and price distance](../results/checks/README.md#model-checks). The alternative functions live in [experiments](../experiments/probes.py). Neither the training code nor the demo imports them. Evaluating their effect on ranking quality would require separately trained models and a fresh holdout.
 
