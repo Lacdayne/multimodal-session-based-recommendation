@@ -1,0 +1,15 @@
+{
+  "before_loading_weights": {
+    "catalog_size": 8844,
+    "price_levels": 24,
+    "early_price_rows_changed": 8844,
+    "diagonal_top1_before_masking": {
+      "image": 8481,
+      "text": 1
+    }
+  },
+  "demo_order_check": {
+    "original_equal": true,
+    "recency_equal": false
+  }
+}
