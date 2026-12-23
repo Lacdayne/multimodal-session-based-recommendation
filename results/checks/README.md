@@ -2,7 +2,9 @@
 
 [Project](../../README.md) · [Training results](../README.md) · [Evaluation code](../../experiments/compare.py) · [Rank counts](rank_counts.csv)
 
-I compared the frozen demo checkpoint with two frequency rules on the same 11,809 test examples. The model placed the target in the first ten positions **263 more times** than the last-item rule. The gain came from sessions whose complete input and target had no exact training match.
+This follow-up compares a **frozen demo checkpoint** with three rules on the same 11,809 Grocery test examples. It answers a practical question. If a storefront can show only a few results, does the choice of ranker matter?
+
+The demo puts the target in the first three slots **260 more times** than basket co-occurrence. With ten slots the basket rule finds **31 more targets**. Repeated sessions affect this comparison. [Giving each distinct input and target equal weight](#how-repeated-patterns-affect-the-result) reverses the MRR ordering.
 
 ## Same-split comparison
 
@@ -10,28 +12,59 @@ I compared the frozen demo checkpoint with two frequency rules on the same 11,80
 | --- | ---: | ---: | ---: | ---: |
 | Global popularity | 1,445 | 12.24% | 4.99% | 6.67% |
 | Last-item frequency | 4,822 | 40.83% | 37.02% | 37.97% |
+| Basket co-occurrence | 5,116 | 43.32% | 36.93% | 38.48% |
 | Frozen demo | 5,085 | 43.06% | 38.08% | 39.30% |
 
-**Popularity** ranks products by their frequency as training targets. **Last-item frequency** counts one pair per training example, from the last observed item to the target. It breaks ties by global popularity, then ascending product ID. Unseen contexts fall back to popularity. **Frozen demo** uses the [baseline scoring path](../../grocery/inference.py) with ties resolved by ascending product ID. The label “baseline” in the Python model identifies its fusion setting.
+The demo has the highest MRR@10 and nDCG@10 on this split. The basket rule has the highest Hit@10. Of the 11,809 examples, both methods hit 4,881, the demo alone hit 204, the basket rule alone hit 235 and both missed 6,489.
 
-Each method can recommend any of the 8,844 products, including repeats. I scored each test row once and kept the short final batch. The model ran on CPU with batch size 256. The counting rules read training rows only. I used test labels to measure ranks and assign analysis groups after defining the rules.
+| Available slots | Demo hits | Basket hits | Demo minus basket |
+| ---: | ---: | ---: | ---: |
+| 1 | 4,164 | 3,986 | +178 |
+| 3 | 4,775 | 4,515 | +260 |
+| 4 | 4,848 | 4,906 | −58 |
+| 5 | 4,908 | 4,953 | −45 |
+| 10 | 5,085 | 5,116 | −31 |
+
+Rank four accounts for the crossover. The basket rule adds 391 hits there and the demo adds 73. Of those 391 basket hits, 337 have more than one item in the input. The cutoffs were examined after the evaluation. These results do not identify an optimal number of storefront slots.
+
+### How the methods rank candidates
+
+- **Global popularity** counts each training target once.
+- **Last-item frequency** counts one directed pair per training example, from the last observed product to the target.
+- **[Basket co-occurrence](../../experiments/basket.py)** uses every pair of distinct positions in a complete training session, including the target, in both directions. For a new input it adds the counts for each observed position. For example, a training session with A, B and C contributes A → C and C → A even though B separates them. Two occurrences of A can contribute a repeat pair.
+- **Frozen demo** uses the [baseline fusion setting](../../grocery/inference.py) of the saved model. This name refers to an architecture option. It is separate from the three counting rules.
+
+All counting rules use training rows only. The two context rules break ties by training target popularity and then ascending product ID. The model and the popularity rule break ties by ascending ID. All 8,844 candidates remain eligible, including repeats. I processed each test row once with a final short batch, using a CPU batch size of 256. Test targets are used only for evaluation and grouping.
+
+## How repeated patterns affect the result
+
+I compared two ways to weight the [same observations](basket.csv). A pattern consists of the full ordered prefix and the target. Multiple shoppers can produce the same pattern.
+
+| Weighting | Examples | Demo Hit@10 | Basket Hit@10 | Demo MRR@10 | Basket MRR@10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Each test row once | 11,809 | 43.06% | 43.32% | 38.08% | 36.93% |
+| Each distinct pattern once | 7,429 | 12.79% | 12.99% | 8.21% | 8.63% |
+
+The first row reflects the observed frequency of each pattern. The second asks how the methods compare when frequent patterns lose their extra weight. It uses the same scores and changes no model parameters. The demo's MRR advantage depends on this weighting. Neither estimate establishes that a model will improve sales.
 
 ## Where the gain comes from
 
-| Full prefix and target in training | Examples | Last-item hits | Demo hits | Net change |
+Relative to the last-item rule, the demo has 263 more hits overall. Comparing a second rule changes the interpretation.
+
+| Full prefix and target in training | Examples | Last-item hits | Basket hits | Demo hits |
 | --- | ---: | ---: | ---: | ---: |
-| Exact match | 4,673 | 4,577 (97.95%) | 4,535 (97.05%) | −42 |
-| No exact match | 7,136 | 245 (3.43%) | 550 (7.71%) | +305 |
+| Exact match | 4,673 | 4,577 | 4,497 | 4,535 |
+| No exact match | 7,136 | 245 | 619 | 550 |
 
-A match means the entire ordered prefix and the same target occur together in training. The second group can contain familiar products or last-item transitions. The grouping ignores shopper identity. It does not measure cold-start behavior.
+For unmatched examples the demo gains 305 hits over the last-item rule but trails the basket rule by 69. For exact matches the demo trails the last-item rule by 42. Overall, 4,535 of its 5,085 hits come from exact matches.
 
-The demo misses **6,586 of the 7,136** unmatched examples. Familiar patterns still account for 4,535 of its 5,085 hits. With only one observed product, the hit rates are 42.38% for the frequency rule and 44.66% for the demo. With multiple products they are 33.95% and 35.94%. These are descriptive differences on the archived split.
+A different question is whether **any input product ever occurred with the target** in a training session. On the 6,230 examples with no such pair, the demo hit 105 times (1.69%) and the basket rule once (0.02%) through popularity backfill. All products still belong to the training catalog. This analysis measures new combinations of known products. It cannot establish a cold-start benefit or isolate text and image effects.
 
 ## What the scores support
 
 The [thesis late-fusion row](../README.md#late-fusion) reports Hit@10 of 43.36%. The **43.06%** above comes from a separate pass with the demo checkpoint. Its training epoch and selection history are unknown. The original workflow consulted the test set during model selection, and frequency filtering preceded the time split. These limitations still apply to interpretation.
 
-The comparison tests two complete ranking approaches. It cannot isolate the contribution of a specific modality. A stronger evaluation needs a fresh temporal holdout, training-only frequency filters and checkpoints selected on validation across multiple seeds.
+The co-occurrence rule and subgroup analyses were added after the first comparison. These are exploratory checks on a reused test split. A stronger evaluation needs a fresh temporal holdout, training-only frequency filters and checkpoints selected on validation across multiple seeds.
 
 ## Recompute the metrics
 
@@ -39,20 +72,23 @@ From a clean checkout with Python 3.12, run these commands without model weights
 
 ```bash
 python -m experiments.report
+python -m experiments.basket
 python -m unittest discover -s tests -p "test_evidence.py" -v
 ```
 
-The [report](../../experiments/report.py) reads the ten rank bins and one miss bin in each row. It validates the denominators and all three partitions. For a hit at rank r, Hit@10 contributes 1, MRR@10 contributes 1/r and nDCG@10 contributes 1/log₂(1+r). Misses stay in the denominator. The public CSV contains no session sequences or reviewer identifiers.
+The [original report](../../experiments/report.py) reads ten rank bins and one miss bin per row. The [basket report](../../experiments/basket.py) cross-checks the shared demo counts, validates paired hits and checks three partitions. The distinct-pattern rows are a separate weighting. The two files retain aggregate counts only. For a hit at rank r, Hit@10 contributes 1, MRR@10 contributes 1/r and nDCG@10 contributes 1/log₂(1+r). Misses stay in the denominator. The public CSV contains no session sequences or reviewer identifiers.
 
 ### Repeat the inference pass with local assets
 
-Use the [project requirements](../../requirements.txt) and the seven trusted local files named in [inputs.sha256](inputs.sha256). The code snapshot is [6424c64](https://github.com/Lacdayne/multimodal-session-based-recommendation/tree/6424c64541ffb290727bf9b4de6fba8e88135fb3). The CPU run used Python 3.12, PyTorch 2.8.0+cpu and three intra-op threads on Linux. Run these commands in a POSIX shell from the repository root.
+Use the [project requirements](../../requirements.txt) and the seven trusted local files named in [inputs.sha256](inputs.sha256). The model and scoring code used for these checks are unchanged since [6424c64](https://github.com/Lacdayne/multimodal-session-based-recommendation/tree/6424c64541ffb290727bf9b4de6fba8e88135fb3). The CPU run used Python 3.12, PyTorch 2.8.0+cpu and three intra-op threads on Linux. Run these commands in a POSIX shell from the repository root.
 
 ```bash
 export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
 python -m experiments.report --verify-inputs
 python -m experiments.compare > /tmp/grocery-ranks.csv
 diff -u results/checks/rank_counts.csv /tmp/grocery-ranks.csv
+python -m experiments.basket --with-assets > /tmp/grocery-basket.csv
+diff -u results/checks/basket.csv /tmp/grocery-basket.csv
 python -m experiments.probes
 ```
 
