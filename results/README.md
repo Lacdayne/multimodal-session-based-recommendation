@@ -1,122 +1,81 @@
-# Experimental results
+# Grocery experiments
 
-[Project](../README.md) · [Evaluation protocol](../docs/methodology.md) · [Figure index](figures/README.md)
+[Project overview](../README.md) · [Training history](runs/index.csv) · [Evaluation protocol](../docs/methodology.md) · [Thesis figures](figures/README.md)
 
-The two epoch logs contain 15 epochs each and 12 metrics per epoch. All 360 metric entries match the saved notebook outputs. The two summary tables retain the thesis values and column labels. No training was run to prepare these files.
+## Training history
 
-| Data | Source and interpretation |
-| --- | --- |
-| [Late fusion](late_fusion_epoch_metrics.csv) | `So_sánh_tinh_chỉnh.ipynb`, cell index 4. The command sets `FUSION_MODE=late`. |
-| [Without images](without_image_epoch_metrics.csv) | `ablution study.ipynb`, cell index 4. This run belongs to the separate ablation study. |
-| [Modality ablations](ablation_reported.csv) | Thesis Table 3, printed page 38. Four configurations without late fusion. |
-| [Literature comparison](literature_comparison_reported.csv) | Thesis Table 4, printed page 52. Previously reported Grocery scores and the thesis row. |
+The [run index](runs/index.csv) summarizes **11 saved runs across 74 epochs**. Each indexed run has a recorded configuration plus a training loss and 12 ranking metrics for every epoch. The index covers the logs available for inspection. The thesis also reports configurations for which only summary values or plots remain.
 
-The recorded late-fusion command set `FUSION_MODE=late` even though the log filename said early fusion. The without-image command used separate ablation switches. Four earlier exploratory notebooks covered setup, image features and experiments on Sports subsets. They are excluded from the Grocery results.
+| Stage | Runs | Epochs | What I investigated |
+| --- | ---: | ---: | --- |
+| Sports exploration | 9 | 44 | Smaller subsets, image masking, embedding size, learning rate, fusion, attention and negative sampling |
+| Grocery late fusion | 1 | 15 | How the combined ranking changed over training |
+| Grocery without images | 1 | 15 | How a model trained without the image input ranked products in the separate ablation study |
+
+The Sports trials informed the implementation. All scores below use Grocery. The trial names in the index describe the experiments recorded in the notebooks. Some exploratory commands used the same arguments with different working files, so their precise code revisions are unknown. Losses are the totals printed by each training run and depend on the number of batches.
 
 ## Late fusion
 
-At epoch index 6, the late-fusion run reached its highest logged MRR@10. The table keeps all values from that same epoch. Percentages are rounded to two decimal places.
+Training loss and ranking quality diverged in the [late-fusion log](runs/late_fusion_epoch_metrics.csv). Between epoch indices **6 and 14**, loss fell from 1,676.724 to 1,380.953 while MRR@10 fell from **38.10% to 37.83%**. The table uses the row with the highest MRR@10, index 6.
 
 | K | Hit@K | MRR@K | nDCG@K |
 | ---: | ---: | ---: | ---: |
-| 1 | 35.12 | 35.12 | 35.12 |
-| 5 | 42.23 | 37.95 | 39.03 |
-| 10 | 43.36 | 38.10 | 39.40 |
-| 20 | 44.48 | 38.18 | 39.68 |
+| 1 | 35.12% | 35.12% | 35.12% |
+| 5 | 42.23% | 37.95% | 39.03% |
+| 10 | 43.36% | 38.10% | 39.40% |
+| 20 | 44.48% | 38.18% | 39.68% |
 
-At rank 1 all three metrics agree because each example has a single target. Moving from one to five recommendations added 7.11 percentage points of hit rate. Moving from ten to twenty added 1.12 points. The later hits carry less weight in MRR.
+Expanding the list from 10 to 20 added 1.12 percentage points to Hit@K and 0.08 points to MRR@K. The extra hits appeared lower in the list. Peak Hit@20 occurred one epoch earlier, at index 5.
 
-### Verify the reported epoch
+<details>
+<summary>Recompute the table from the saved CSV</summary>
 
-Run this snippet from the repository root with Python 3. It only reads the saved CSV. The maximum Hit@20 occurred at index 5, while MRR@10 peaked at index 6. Selecting a single row keeps the metrics comparable.
+Run from the repository root with Python 3. This reads a single row for every cutoff.
 
 ```python
 import csv
 from pathlib import Path
 
-with Path("results/late_fusion_epoch_metrics.csv").open(newline="") as log:
-    epochs = list(csv.DictReader(log))
+with Path("results/runs/late_fusion_epoch_metrics.csv").open(newline="") as log:
+    best = max(csv.DictReader(log), key=lambda row: float(row["mrr10"]))
 
-best = max(epochs, key=lambda row: float(row["mrr10"]))
 print("Epoch index", best["epoch_index"])
 for k in (1, 5, 10, 20):
     values = (float(best[f"{name}{k}"]) for name in ("hit", "mrr", "ndcg"))
     print(k, *(f"{value:.2f}%" for value in values))
 ```
 
-The [archived constructor](../docs/methodology.md#feature-initialization) reset the loaded feature values. The historical run revision is unverified. The original training script selected weights on test performance and repeated 95 rows in its last batch. The [revised evaluation code](../grocery/evaluation.py) has not been used to replace any result on this page.
+</details>
 
-### Figure 1 · Model design
-
-![Three branches for interaction history, product descriptions and price](figures/architecture.png)
-
-The figure shows the conceptual fusion of three signals. The implementation weights ID and content scores before applying the price term.
+The archived training script selected weights using test metrics. Its final batch repeated 95 examples and its constructor reset feature values after loading them. The exact training revision is unknown. These historical measurements cannot establish the benefit of pretrained weights or the performance of the [revised implementation](../docs/methodology.md#historical-evidence-and-current-code).
 
 ## Modality ablation
 
-The reference here is the full **non-late-fusion** configuration, with MRR@10 of 37.50%. The change column is calculated from the displayed thesis values.
+I removed one input at a time from a full configuration **without late fusion**. Every difference below uses the 37.50% reference in [thesis Table 3](tables/ablation_reported.csv).
 
-| Configuration | MRR@10 | Change in points | nDCG@10 | MRR@20 | nDCG@20 |
+| Configuration | MRR@10 | Change in percentage points | nDCG@10 | MRR@20 | nDCG@20 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Full | 37.50 | — | 38.65 | 37.59 | 39.00 |
-| Without text | 36.84 | −0.66 | 38.12 | 36.92 | 38.43 |
-| Without images | 37.36 | −0.14 | 38.51 | 37.45 | 38.84 |
-| Without price | 37.45 | −0.05 | 38.64 | 37.54 | 38.95 |
+| Full | 37.50% | — | 38.65% | 37.59% | 39.00% |
+| Without text | 36.84% | −0.66 | 38.12% | 36.92% | 38.43% |
+| Without image | 37.36% | −0.14 | 38.51% | 37.45% | 38.84% |
+| Without price | 37.45% | −0.05 | 38.64% | 37.54% | 38.95% |
 
-The without-image row also matches epoch index 6 of its saved log after rounding. The remaining rows come from the thesis. Repeated-seed intervals are unavailable, so small differences should be read descriptively.
+Removing text gave the largest observed decrease on all four metrics. The price difference was as small as 0.01 point on nDCG@10. Without repeated seeds, the smaller differences are difficult to interpret.
 
-### Figure 2 · MRR@10 by epoch
+![MRR at 10 for each ablation configuration over 15 epochs](figures/mrr_by_epoch.png)
 
-![MRR at 10 for four ablation configurations from epoch 0 to 14](figures/mrr_by_epoch.png)
+[Training loss](figures/training_loss.png) · [Four-metric comparison](figures/ablation_comparison.png) · [MRR by cutoff](figures/mrr_by_topk.png)
 
-Most of the rise occurs in the first two epochs. Later values fluctuate, and the curves cross several times.
+## Evidence and scope
 
-### Figure 3 · Removing each modality
+| File | Where the numbers came from |
+| --- | --- |
+| [Late fusion](runs/late_fusion_epoch_metrics.csv) | Comparison notebook, cell 4 (zero-based). The command set `FUSION_MODE=late` despite a conflicting output filename. |
+| [Without image](runs/without_image_epoch_metrics.csv) | Ablation notebook, cell 4. The command set `--fusion baseline --use_image 0 --use_text 1 --use_price 1`. Epoch index 6 matches the corresponding row in Table 3 after rounding. |
+| [Ablation summary](tables/ablation_reported.csv) | Thesis Table 3, printed page 38. The full, no-text and no-price rows are available as summary metrics. |
+| [Published comparisons](tables/literature_comparison_reported.csv) | Thesis Table 4, printed page 52. Other papers may use different splits, candidate sets and evaluation protocols. |
+| [Dataset statistics](dataset/) | Original counts before and after image filtering and the embedding dimensions. [Data checks](../docs/dataset.md) describe the resulting sessions. |
 
-![Grouped comparison of the four ranking measures](figures/ablation_comparison.png)
+The two Grocery logs contain 15 epochs × 12 metrics each. All 360 values match the saved notebook outputs. The [public checks](../tests/test_results.py) independently verify consistency between the published files. Source notebooks remain private because saved outputs include reviewer identifiers and local paths.
 
-Removing text produced the largest decrease on each of the four reported measures. The difference between the full and no-price models is only 0.01 point on nDCG@10.
-
-### Figure 4 · Sensitivity to the cutoff
-
-![MRR at 5, 10 and 20 for all four configurations](figures/mrr_by_topk.png)
-
-The full configuration gains 0.09 point in MRR between K = 10 and K = 20. The ordering of the four configurations stays the same at the three plotted cutoffs.
-
-## Data and feature checks
-
-### Figure 5 · Filtering stages
-
-![Counts of raw sessions, filtered sessions and final examples by split](figures/data_preprocessing.png)
-
-Only 353,734 of 2,434,705 reviewer-day groups have at least two events. The last three bars count prediction examples after further catalog filtering. [Data construction](../docs/dataset.md) explains this change of unit.
-
-### Figure 6 · Query and candidate similarities
-
-![Cosine similarities for five query items across eight candidate items](figures/similarity_heatmap.png)
-
-The first row ranges from 0.47 to 0.53. The second row is negative across all eight candidates. These examples illustrate how content similarity depends on the query. They do not measure next-item accuracy.
-
-### Figure 7 · Brand mix
-
-![Counts for the fifteen most frequent brands](figures/brand_distribution.png)
-
-Frontier and Bob’s Red Mill have the highest counts among the displayed brands. Brand counts describe the catalog and reveal nothing about which products buyers preferred.
-
-### Figure 8 · Log prices
-
-![Distribution of log-transformed product prices](figures/price_distribution.png)
-
-Most observations fall between 2 and 4 on the log scale. The model uses discrete price levels, so the histogram and the model's price input describe different transformations.
-
-### Figure 9 · Training loss
-
-![Loss traces across fifteen epochs for four experimental configurations](figures/training_loss.png)
-
-Loss keeps falling after MRR@10 begins to flatten. Selecting the last epoch by training loss alone would miss that distinction.
-
-## Prototype and comparison notes
-
-Figures 10 and 11 in the thesis show the catalog and a product-detail view with ranked recommendations. The screenshots contain third-party product photography and remain private. The [offline session replay](../demo/index.html) uses checkpoint output with short grocery labels. The [five recorded recommendation lists](../docs/demo.md#recorded-sessions) show how the application ranked candidates for the built-in sessions. See [prototype checks](../docs/demo.md) for the setup.
-
-Table 4 calls its columns `Prec@10` and `Prec@20`. The thesis describes success as finding the one target inside the list, and the notebook records that event as `Hit@K`. Conventional Precision@K divides the number of relevant results by K. The literature CSV preserves the original labels. The main results use the log's Hit@K labels. The source protocols differ or remain unverified, so the table cannot establish an improvement on a common benchmark.
+Table 4 uses the labels `Prec@10` and `Prec@20` for the thesis row. Each example has one relevant product, and the logged quantity is a hit indicator. I use **Hit@K** here and preserve the original column labels in the CSV. A controlled comparison would require evaluating every model on the same examples with the same metric implementation.

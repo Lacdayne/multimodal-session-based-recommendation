@@ -1,0 +1,12 @@
+date,domain,experiment,epochs,batch_size,learning_rate,id_dim,heads,negatives,lambda_ssl,initial_loss,final_loss
+2026-01-27,Sports,Initial run,5,64,0.001,64,1,5,0.01,50639.109,1749.411
+2026-03-02,Sports,Light subset,3,64,0.001,64,1,1,0.01,408.076,279.250
+2026-03-06,Sports,Mini subset,3,256,0.001,64,1,1,0.01,198.826,153.907
+2026-03-08,Sports,Embedding and learning rate tuning,3,256,0.0005,96,1,1,0.05,852.200,613.363
+2026-03-08,Sports,Image masking trial,3,256,0.001,64,1,1,0.01,670.621,602.989
+2026-03-08,Sports,Fusion trial A,5,256,0.001,64,1,1,0.01,667.629,542.738
+2026-03-08,Sports,Fusion trial B,5,256,0.001,64,1,1,0.01,665.708,542.438
+2026-03-08,Sports,Attention trial,5,256,0.001,64,1,1,0.01,666.052,536.555
+2026-03-10,Sports,Negative sampling trial,12,128,0.001,64,1,10,0.001,2019.883,1089.505
+2026-03-24,Grocery,Late fusion,15,128,0.0005,64,2,1,0.005,3670.393,1380.953
+2026-04-18,Grocery,Without image,15,128,0.0005,64,2,1,0.005,4576.988,1787.532

@@ -37,7 +37,9 @@ During image filtering, I kept the original target only if it had a usable image
 | Prefixes with a single item | 71,275 | 20,412 | 9,644 |
 | Mean prefix length | 1.294 | 1.283 | 1.246 |
 
-Only 53.1% of the initial training catalog passed the image requirement. The evaluation excludes unseen products and products missing images. These choices limit conclusions about new or sparsely documented products.
+The image verification log records **8,844 passes** and **7,805 missing files**. That leaves 53.1% of the training catalog. This filter limits any conclusions about products with missing images. [Filtering figure](../results/figures/data_preprocessing.png)
+
+For example, take the sequence `[tea, rice, oats]` with oats as the target. If only the rice photo is missing, the input becomes `[tea]` and the target stays oats. If the oats photo is missing, the example is discarded. Promoting rice to the target would change the task. [Test for this rule](../tests/test_pipeline.py)
 
 ## Feature alignment
 
@@ -52,7 +54,7 @@ Only 53.1% of the initial training catalog passed the image requirement. The eva
 
 The model receives price levels, so the distribution of the normalized continuous feature alone cannot explain the price ablation. Of 8,844 products, 7,437 map to levels 1–3. Only 24 distinct non-padding price levels occur.
 
-Each of the four runtime feature matrices contains 8,844 rows of 128 finite `float32` values. An intermediate notebook cell saved concatenated matrices with a padding row and 256 columns. The archived runtime matrices differ from that intermediate export. Their full conversion history is incomplete.
+The text and image tables match the archived 128-dimensional PCA exports exactly after dropping the padding row. The notebook also exported two concatenations in opposite column orders. The archived intermediate tables have 256 columns, while each runtime table has 128. The two combined runtime tables differ by at most 0.00000382 per entry. Their full conversion history is incomplete, so I treat them as two inputs with nearly identical values.
 
 ### Using the feature functions
 
@@ -74,7 +76,34 @@ Each split stores six Python objects in one pickled tuple despite the `.txt` suf
 
 These counts come from the archived splits before batching. I checked that every price and category sequence has the same length as its item sequence and that each entry matches its catalog lookup. All 127,214 examples passed after accounting for the validation file's indexing convention.
 
-Of 11,809 test rows, 4,673 (39.6%) have an exact prefix and target combination that also occurs in training. These counts compare ordered product IDs, without reviewer IDs. Recurring combinations can belong to different people. This overlap alone does not establish leakage. A useful follow-up would report results separately for familiar and unseen transitions.
+### How much history is available?
+
+I grouped the stored test rows by prefix length and checked two properties. A repeat means the target is already in the prefix. A training match means the entire ordered prefix **and** its target appear together in at least one training row. These columns can overlap.
+
+| Observed products | Test rows | Repeat target | Exact training match |
+| --- | ---: | ---: | ---: |
+| One | 9,644 | 1,858 | 4,112 |
+| Two or more | 2,165 | 101 | 561 |
+| **Total** | **11,809** | **1,959** | **4,673** |
+
+The [demo](demo.md#recorded-sessions) keeps seen products eligible because hiding them rules out 16.6% of targets. The 39.6% training overlap compares only item IDs. Different shoppers can produce the same sequence. A more informative follow-up would report ranking quality separately for familiar and unseen sequences.
+
+<details>
+<summary>Check the counts with the local splits</summary>
+
+```python
+from grocery.data.batches import DATA, read_split
+
+train = read_split(DATA / "train.txt")
+test = read_split(DATA / "test.txt", train.catalog)
+known = {(tuple(x), y) for x, y in zip(train.prefixes, train.targets, strict=True)}
+for single in (True, False):
+    rows = [(tuple(x), y) for x, y in zip(test.prefixes, test.targets, strict=True)
+            if (len(x) == 1) == single]
+    print(len(rows), sum(y in x for x, y in rows), sum(row in known for row in rows))
+```
+
+</details>
 
 ## Feature matrices
 
@@ -107,9 +136,9 @@ The [split reader](../grocery/data/batches.py) adds padding to the validation lo
 | Original cells | What to inspect | Public evidence |
 | --- | --- | --- |
 | 3–9 | Read compressed records, clean descriptions and prices, retain reviews with usable metadata | [Catalog functions](../grocery/data/catalog.py) |
-| 10–23 | Group by reviewer and day, filter rare items, split by time, encode the last item as the target | [Session functions](../grocery/data/sessions.py) · [Initial counts](statistics/stats.json) |
-| 24–43 | Validate images, retain examples with a usable target and prefix, rebuild ID maps | [Filtering checks](../tests/test_pipeline.py) · [Final counts](statistics/stats_after_image_filter.json) |
-| 44–65 | Extract text and image vectors, align rows and reduce feature dimensions | [Feature code](../grocery/data/features.py) · [Dimensions](statistics/embedding_stats.json) |
+| 10–23 | Group by reviewer and day, filter rare items, split by time, encode the last item as the target | [Session functions](../grocery/data/sessions.py) · [Initial counts](../results/dataset/before_image_filter.json) |
+| 24–43 | Validate images, retain examples with a usable target and prefix, rebuild ID maps | [Filtering checks](../tests/test_pipeline.py) · [Final counts](../results/dataset/after_image_filter.json) |
+| 44–65 | Extract text and image vectors, align rows and reduce feature dimensions | [Feature code](../grocery/data/features.py) · [Dimensions](../results/dataset/feature_dimensions.json) |
 | 66–88 | Inspect matrices, assign price and category levels, export the six-part tuples | [Runtime formats](#local-files) |
 
-Cell numbers are zero-based. The private notebook contains saved reviewer identifiers. The linked functions expose the preparation logic without publishing individual records. [Original thesis figures](../results/README.md) show the filtering stages, brand counts and price distribution.
+Cell numbers are zero-based. The private notebook contains saved reviewer identifiers. The linked functions expose the preparation logic without publishing individual records. [Original thesis figures](../results/figures/README.md) show the filtering stages, brand counts and price distribution.

@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 from pathlib import Path
 import unittest
 
@@ -14,29 +15,66 @@ def records(filename):
 
 
 class ResearchEvidenceTests(unittest.TestCase):
+    def test_training_history_distinguishes_exploration_from_grocery(self):
+        runs = records("runs/index.csv")
+        sports = [r for r in runs if r["domain"] == "Sports"]
+        grocery = [r for r in runs if r["domain"] == "Grocery"]
+        self.assertEqual((len(runs), len(sports), len(grocery)), (11, 9, 2))
+        self.assertEqual(sum(int(r["epochs"]) for r in sports), 44)
+        self.assertEqual({r["experiment"] for r in grocery}, {"Late fusion", "Without image"})
+        for run in grocery:
+            stem = run["experiment"].lower().replace(" ", "_")
+            rows = records(f"runs/{stem}_epoch_metrics.csv")
+            self.assertEqual(int(run["epochs"]), len(rows))
+            self.assertEqual([int(r["epoch_index"]) for r in rows], list(range(15)))
+
+    def test_all_grocery_metrics_are_valid_percentages(self):
+        cutoffs = (1, 5, 10, 20)
+        keys = {f"{metric}{k}" for k in cutoffs for metric in ("hit", "mrr", "ndcg")}
+        for stem in ("late_fusion", "without_image"):
+            for row in records(f"runs/{stem}_epoch_metrics.csv"):
+                with self.subTest(run=stem, epoch=row["epoch_index"]):
+                    self.assertEqual(set(row), keys | {"epoch_index"})
+                    values = {key: float(row[key]) for key in keys}
+                    for v in values.values():
+                        self.assertTrue(math.isfinite(v) and 0 <= v <= 100)
+                    for metric in ("hit", "mrr", "ndcg"):
+                        series = [values[f"{metric}{k}"] for k in cutoffs]
+                        self.assertEqual(series, sorted(series))
+                        self.assertAlmostEqual(series[0], values["hit1"])
+                    for k in cutoffs:
+                        self.assertLessEqual(values[f"mrr{k}"], values[f"ndcg{k}"])
+                        self.assertLessEqual(values[f"ndcg{k}"], values[f"hit{k}"])
+
     def test_headline_is_one_epoch(self):
-        rows = records("late_fusion_epoch_metrics.csv")
-        self.assertEqual([int(row["epoch_index"]) for row in rows], list(range(15)))
+        rows = records("runs/late_fusion_epoch_metrics.csv")
         best = max(rows, key=lambda row: float(row["mrr10"]))
         self.assertEqual(best["epoch_index"], "6")
+        table = records("tables/literature_comparison_reported.csv")
+        thesis = next(row for row in table if row["model"] == "Proposed model")
         for k in (10, 20):
+            self.assertEqual(thesis[f"prec{k}_as_labeled_in_thesis"], f"{float(best[f'hit{k}']):.2f}")
+            self.assertEqual(thesis[f"mrr{k}"], f"{float(best[f'mrr{k}']):.2f}")
             values = [f"{float(best[f'{key}{k}']):.2f}%" for key in ("hit", "mrr", "ndcg")]
             table_row = "| " + " | ".join([str(k)] + values) + " |"
             self.assertIn(table_row, (ROOT / "README.md").read_text(encoding="utf-8"))
 
     def test_without_image_row_has_its_own_log(self):
-        rows = records("without_image_epoch_metrics.csv")
-        self.assertEqual(len(rows), 15)
-        report = records("ablation_reported.csv")
+        rows = records("runs/without_image_epoch_metrics.csv")
+        report = records("tables/ablation_reported.csv")
         without = next(row for row in report if row["configuration"] == "Without image")
         for key in ("mrr10", "ndcg10", "mrr20", "ndcg20"):
             self.assertEqual(f"{float(rows[6][key]):.2f}", without[key])
 
     def test_split_counts_and_feature_rows_match(self):
-        stats = ROOT / "docs" / "statistics"
-        splits = json.loads((stats / "stats_after_image_filter.json").read_text())
-        features = json.loads((stats / "embedding_stats.json").read_text())
+        stats = ROOT / "results" / "dataset"
+        before = json.loads((stats / "before_image_filter.json").read_text())
+        splits = json.loads((stats / "after_image_filter.json").read_text())
+        features = json.loads((stats / "feature_dimensions.json").read_text())
         self.assertEqual(splits["num_items"], features["num_items"])
+        self.assertLess(splits["num_items"], before["num_train_items"])
+        for name in ("train", "val", "test"):
+            self.assertLessEqual(splits[f"num_{name}_examples"], before[f"num_{name}_sessions"])
         count = sum(splits[f"num_{name}_examples"] for name in ("train", "val", "test"))
         self.assertEqual(count, 127214)
 

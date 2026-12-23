@@ -4,7 +4,27 @@
 
 ## What the ranker computes
 
-I compared two ways of combining product information with the observed session. The [model](../grocery/model.py) uses the same [fusion functions](../grocery/fusion.py) during training, evaluation and inference.
+The [PyTorch ranker](../grocery/model.py) maps a batch of right-padded sessions to one score per candidate. [Training](../grocery/train.py), [evaluation](../grocery/evaluation.py) and [inference](../grocery/inference.py) use the same [fusion functions](../grocery/fusion.py).
+
+### Late fusion
+
+```mermaid
+flowchart TD
+    S["Session product IDs"] --> I["ID-based session scores"]
+    S --> M["Content-based session scores"]
+    T["MiniLM text · 128 PCA features"] --> E["Multimodal Transformer"]
+    V["CLIP images · 128 PCA features"] --> E
+    E --> M
+    I --> F["Learned weighted sum"]
+    M --> F
+    S --> A["Wasserstein attention"]
+    P["Price levels and categories"] --> A
+    F --> R["Price adjustment"]
+    A --> R
+    R --> K["Rank all 8,844 candidates"]
+```
+
+### Scoring modes
 
 - **Early fusion** combines projected text, image and price representations with three learned weights before encoding the session.
 - **Baseline** passes image and text tokens through paired Transformer layers. Four shared tokens exchange information between modalities. Gated attention aggregates the products in the session. This is the path used by the archived demo.
@@ -17,7 +37,7 @@ interest = w_id × score_id + w_content × score_content
 score    = interest + interest × price_term
 ```
 
-The price term is the squared Wasserstein distance returned by the model. Holding a positive interest score fixed, a larger distance increases the result. The [thesis diagram](../results/figures/architecture.png) shows the three signals conceptually. Only ID and content have independent learned score weights.
+The price term is the squared Wasserstein distance returned by the model. Holding a positive interest score fixed, a larger distance increases the result. The [thesis diagram](../results/figures/architecture.png) shows the three signals conceptually. Equation 30 describes an additive three-weight design. In the archived and public scoring code, only ID and content have independent learned weights. Price scales the combined score.
 
 Product IDs start at one. The price lookup has a padding row, which is removed before scoring. The code rejects any other mismatch in candidate dimensions. During training the loss combines next-item cross-entropy with a contrastive term. During inference the model skips the contrastive calculation.
 
@@ -58,7 +78,7 @@ The [protocol tests](../tests/test_evaluation.py) include hand-calculated ranks,
 | Contrastive objective | Weight 0.005 with one negative sample configured |
 | Ranking cutoffs | 1, 5, 10 and 20 |
 
-The original GPU, full package lock and random seed are unverified. The ablation notebooks used switches absent from the archived parser. The [two saved epoch logs](../results/README.md) contain 360 values checked against notebook output. They remain separate from future runs.
+The original GPU, full package lock and random seed are unverified. The ablation notebooks used switches absent from the archived parser. The [two saved Grocery logs](../results/README.md#evidence-and-scope) contain 360 values checked against notebook output.
 
 ## Running a new experiment
 
@@ -73,11 +93,13 @@ The trainer refuses to reuse an existing run directory. The run stores an epoch 
 
 ## What remains open
 
-In 81.7% of test examples the input contains a single product. A same-split comparison with simple item-to-item transition counts would help separate the value of longer sequences from frequent product pairs. The [literature comparison](../results/literature_comparison_reported.csv) does not provide that control. No repeat-seed intervals or online conversion data are available.
+In 81.7% of test examples the input contains a single product. A same-split comparison with simple item-to-item transition counts would help separate the value of longer sequences from frequent product pairs. The [literature comparison](../results/tables/literature_comparison_reported.csv) does not provide that control. No repeat-seed intervals or online conversion data are available.
 
 ## Research credits
 
-I adapted the implementation accompanying Zhang et al. (reference revision `b640ff4`). The multimodal encoder, contrastive objective and Wasserstein computation build on that work. My thesis work covered the Grocery data pipeline, feature alignment, fusion experiments, ranking analysis and integration with Streamlit. The public Python data functions were extracted from the preprocessing notebook. The shared scoring interface, evaluation safeguards and tests were prepared after the study.
+I built the Grocery dataset, aligned the feature tables, implemented and tested fusion variants, analyzed the rankings and connected the checkpoint to Streamlit. The public data functions come from my preprocessing notebook. The shared scoring interface, validation safeguards and tests were added after the thesis.
 
-- X. Zhang et al., [Beyond Co-Occurrence: Multi-Modal Session-Based Recommendation](https://doi.org/10.1109/TKDE.2023.3309995), IEEE Transactions on Knowledge and Data Engineering, 2024.
+The multimodal encoder, contrastive objective and Wasserstein computation draw on the paper and implementation by Zhang et al. (reference revision `b640ff4`).
+
+- X. Zhang et al., [IEEE Transactions on Knowledge and Data Engineering, 2024](https://doi.org/10.1109/TKDE.2023.3309995).
 - J. Ni, J. Li and J. McAuley, [Justifying Recommendations using Distantly-Labeled Reviews and Fine-Grained Aspects](https://aclanthology.org/D19-1018/), EMNLP-IJCNLP 2019. [Amazon Review Data (2018)](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/).

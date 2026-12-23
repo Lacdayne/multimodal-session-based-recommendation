@@ -1,108 +1,49 @@
 # Multimodal Session-Based Recommendation
 
-I built a next-item recommender for Amazon Grocery. In **81.7% of test sessions**, the model has just one product to go on. My thesis examined how much product descriptions, photos and price could add to that short history.
+In **81.7% of test sessions**, the shopping history contains just one product. I built and trained a PyTorch model that ranks **8,844 Amazon Grocery products** to predict the next item. It combines session history with catalog text, photos and price.
 
-[Data pipeline](grocery/data/) · [Model](grocery/model.py) · [Evaluation](grocery/evaluation.py) · [Results](results/README.md) · [Demo](#try-a-session)
+[Download the offline demo](https://github.com/Lacdayne/multimodal-session-based-recommendation/raw/main/demo/index.html) · [Data pipeline](docs/dataset.md) · [Model](grocery/model.py) · [Experiment logs](results/) · [Tests](tests/)
 
 ## What I built
 
-| Stage | My work | Evidence |
+| Stage | Engineering decision | Code |
 | --- | --- | --- |
-| Prepare the catalog | I processed **5,074,160 reviews** and matched them against 71,486 eligible products. I retained **2,956,988 interactions** with usable records. | [Catalog cleaning](grocery/data/catalog.py) |
-| Build sessions | I grouped reviews by reviewer and day. Six filtering passes left **321,045 sessions** before the time split. | [Session construction](grocery/data/sessions.py) |
-| Align product features | I checked photos, remapped product IDs and aligned text, image and price features across **8,844 products**. | [Feature extraction](grocery/data/features.py) |
-| Compare models | I adapted a PyTorch recommender to Grocery, implemented fusion variants and studied what changed when I removed individual inputs. | [Fusion code](grocery/fusion.py) · [Experiment logs](results/README.md) |
-| Serve recommendations | I connected a trained checkpoint to a Streamlit storefront and checked rankings against held-out products. | [Inference](grocery/inference.py) · [Storefront](demo/app.py) |
-
-## Data and model
-
-Each retained session supplies one example. The last product is the target and the preceding products form the input. Same-day reviews approximate a shopping session. Their timestamps cannot reliably recover purchase order.
-
-| Training | Validation | Test | Total examples |
-| ---: | ---: | ---: | ---: |
-| 90,049 | 25,356 | 11,809 | **127,214** |
-
-Only 8,844 of 16,649 training products passed the image checks. When a photo was missing, I removed the affected input item. If the **target** lacked an image, I dropped the example to avoid changing the question the model had to answer. [Filtering stages and split checks](docs/dataset.md)
-
-### Late fusion
-
-```mermaid
-flowchart TD
-    A["Session product IDs"] --> B["ID-based session scores"]
-    C["MiniLM text · 384 to 128"] --> E["Multimodal Transformer"]
-    D["CLIP images · 512 to 128"] --> E
-    E --> F["Content-based session scores"]
-    A --> F
-    B --> G["Learned weighted sum"]
-    F --> G
-    A --> I["Wasserstein attention"]
-    H["Price levels and categories"] --> I
-    G --> J["Price adjustment"]
-    I --> J
-    J --> K["Top-K products"]
-```
-
-Early fusion combines features before the session encoder. Late fusion combines scores after encoding. In the late-fusion path, the model learns separate weights for interaction and content scores, then applies a price term. [Architecture and research credits](docs/methodology.md)
+| Dataset | I processed **5,074,160 reviews**, grouped events by reviewer and day, and split sessions by time. After filtering, **127,214** examples remained. | [Catalog](grocery/data/catalog.py) · [Sessions](grocery/data/sessions.py) |
+| Features | I verified photos, reduced MiniLM and CLIP features to 128 dimensions with PCA and aligned them with price levels by product ID. | [Feature extraction](grocery/data/features.py) |
+| Ranking | I implemented early and late fusion and tested what changed when I removed text, images or price. | [Fusion](grocery/fusion.py) · [Training](grocery/train.py) |
+| Application | I connected a trained checkpoint to a Streamlit storefront. Adding a product updates the session and ranks the catalog again. | [Inference](grocery/inference.py) · [Storefront](demo/app.py) |
 
 ## Thesis results
 
-The [late-fusion log](results/late_fusion_epoch_metrics.csv) reached its highest MRR@10 at epoch index 6. Both rows use that epoch.
+The [training records](results/runs/index.csv) document **11 runs over 74 epochs**. Nine explored Sports data. The two Grocery runs with complete logs cover late fusion and training without images.
+
+Both rows come from [epoch index 6](results/runs/late_fusion_epoch_metrics.csv), where late fusion reached its highest MRR@10. Hit@K measures how often the held-out product appeared in the first K positions.
 
 | K | Hit@K | MRR@K | nDCG@K |
 | ---: | ---: | ---: | ---: |
 | 10 | 43.36% | 38.10% | 39.40% |
 | 20 | 44.48% | 38.18% | 39.68% |
 
-Doubling the list from 10 to 20 products added **1.12 percentage points** to the hit rate and only **0.08 points** to MRR. The additional hits appeared low in the list.
+In a separate ablation without late fusion, **removing text produced the largest MRR@10 drop**, from 37.50% to 36.84%. The drops for images and price were 0.14 and 0.05 percentage points. [Ablation table and learning curves](results/README.md#modality-ablation)
 
-**Evaluation limits** · The original evaluation selected checkpoints on test metrics and counted 95 test rows twice. The archived code also reset the loaded feature tables during initialization. The exact training revision is unknown. These historical figures cannot establish the contribution of pretrained features or the performance of the revised code.
+These are historical offline results. Same-day reviews approximate shopping sessions. The archived training script used test scores for model selection and repeated 95 rows. The [current code](docs/methodology.md#historical-evidence-and-current-code) selects checkpoints on validation MRR@10. I have not retrained it.
 
-### Which inputs mattered?
+## Why the demo allows repeat items
 
-In a **separate ablation without late fusion**, MRR@10 was 37.50% with all inputs. Removing text gave the largest observed decrease, 0.66 points. The decreases for images and price were 0.14 and 0.05 points. The study used no repeated-seed estimates, so the smaller differences are hard to interpret.
+Open the downloaded [HTML file](demo/index.html) in a browser. In example 5, toggle **Hide previously seen items**. The lemon pepper twin pack moves from sixth to fifth because the filter removes one product above it. The model scores stay the same.
 
-![Four configurations compared on MRR and nDCG at 10 and 20](results/figures/ablation_comparison.png)
+[![Session replay with lemon seasoning ranked second and the target outside the top five](demo/preview.png)](docs/demo.md)
 
-<details>
-<summary>Why training loss alone was a poor guide to ranking quality</summary>
+That filter would exclude the correct answer in **1,959 of 11,809** test sessions. I kept repeats eligible in both the app and [offline evaluation](grocery/evaluation.py).
 
-Loss continued to fall after most of the early gains in MRR. The curves below belong to the ablation study.
+The replay contains five recorded sessions from the baseline demo checkpoint. [Run Streamlit locally](docs/demo.md) to score new sessions with the original assets.
 
-![MRR at 10 across the four ablation runs](results/figures/mrr_by_epoch.png)
+## Check the published numbers
 
-![Training loss across the four ablation runs](results/figures/training_loss.png)
-
-</details>
-
-[All nine thesis figures, four result tables and a check of the selected epoch](results/README.md)
-
-## Try a session
-
-Download [the offline replay](demo/index.html) with GitHub’s **Download raw file** button and open it in a browser. It contains five recorded rankings. The [Streamlit app](demo/app.py) can score new sessions when the local assets are available.
-
-In example five, the target ranks sixth. Hide previously seen items and it moves to fifth without any change in model scores. That filter would exclude the correct answer in **1,959 of 11,809** test examples, so both interfaces start with the full catalog.
-
-[![Example five with the repeat product at rank two and the target outside the top five](demo/preview.png)](demo/index.html)
-
-The archived checkpoint runs through the baseline scoring path. Its training epoch is unknown. [Demo setup and recorded rankings](docs/demo.md)
-
-## Verify the implementation
-
-The post-thesis implementation separates [training](grocery/train.py) from [test evaluation](grocery/evaluation.py). The revised code selects weights on validation MRR@10, preserves the four feature tables at initialization and scores each example once. Training, evaluation and the storefront share the same ranking model. The original measurements are unchanged. No retraining was performed.
-
-Use Python 3.12. These commands install the CPU build on Linux, run the public tests and open Streamlit. Without the private assets, Streamlit shows the recorded sessions.
+Run these checks from the repository root with Python 3.12. They verify the result tables, dataset counts and example rankings using only the standard library.
 
 ```bash
-git clone https://github.com/Lacdayne/multimodal-session-based-recommendation.git
-cd multimodal-session-based-recommendation
-python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python -m streamlit run demo/app.py
+python -m unittest discover -s tests -p "test_results.py" -v
 ```
 
-[Protocol and verification](docs/methodology.md) · [Public tests](tests/) · [Local file layout](docs/dataset.md#local-files)
-
-## Data access
-
-For a walkthrough or to request the processed dataset, checkpoint or sample images, email [chuhoalac@gmail.com](mailto:chuhoalac@gmail.com?subject=Grocery%20recommendation%20project) with your intended use. I can share materials where permitted or help you obtain the [original Amazon Review Data](https://cseweb.ucsd.edu/~jmcauley/datasets/amazon_v2/).
+[Full test suite and setup](docs/demo.md#setup) · [Model design and references](docs/methodology.md) · [Request a walkthrough or data access](mailto:chuhoalac@gmail.com?subject=Grocery%20recommendation%20project)

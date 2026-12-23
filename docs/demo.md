@@ -2,13 +2,22 @@
 
 [Project](../README.md) · [Storefront](../demo/app.py) · [Scoring](../grocery/inference.py) · [Evaluation protocol](methodology.md)
 
-## Run the demo
+## Setup
 
-Download [the single HTML file](../demo/index.html) with **Download raw file** and open it locally. Or install the [project requirements](../requirements.txt) and run this command from the repository root.
+**Offline replay.** Download [the single HTML file](../demo/index.html) with **Download raw file** and open it locally. Try the fifth session at Top 5, then toggle **Hide previously seen items**. No installation or account is required.
+
+**Streamlit and tests.** Use Python 3.12 in a fresh environment. The commands below install the CPU build on Linux. The [requirements](../requirements.txt) pin the dependencies used by the public code.
 
 ```bash
+git clone https://github.com/Lacdayne/multimodal-session-based-recommendation.git
+cd multimodal-session-based-recommendation
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
 python -m streamlit run demo/app.py
 ```
+
+The tests use small local fixtures and the published results. They run without a GPU, an Amazon data download or a trained checkpoint.
 
 With a public checkout, Streamlit displays the same five recorded sessions. The browser filters and truncates stored rankings. Each list contains the first ten candidates plus one extra place for every input item. The short labels describe product types without distributing catalog photos.
 
@@ -28,7 +37,7 @@ I ran the archived demo checkpoint on CPU and recorded the ranked product IDs. T
 
 In the fifth example, product 2267 appears in the input and at rank two. Hiding it moves product 5723 into the first five places. This changes the displayed result without changing the score. Across the [test split](dataset.md#local-files), 1,959 targets already occur in the input. Hiding seen items makes those targets ineligible.
 
-The examples were selected to exercise the interface. Aggregate results come from [separate historical experiments](../results/README.md).
+All five prefix–target pairs occur in the test export. Four also occur in training. Example 4 is the exception. The training set contains no exact match for its two-item prefix and target. These five cases illustrate interface behavior. [Aggregate metrics](../results/README.md) come from separate thesis experiments.
 
 ## Local assets
 
@@ -50,4 +59,4 @@ For a future validation-selected checkpoint, set `GROCERY_CHECKPOINT` to its pat
 
 The public replay was checked for all 30 combinations of five sessions, three cutoffs and two filtering policies. With the private CPU checkpoint, the five full and filtered rankings agreed with the recordings. The storefront checks covered nine initial cards, a change from five to three recommendations, switching the seen-item filter, clearing the session and adding a product.
 
-For a walkthrough or an access request, [email the author](mailto:chuhoalac@gmail.com?subject=Grocery%20recommendation%20project) with your intended use. Availability depends on redistribution permissions.
+For a walkthrough or an access request, [email me](mailto:chuhoalac@gmail.com?subject=Grocery%20recommendation%20project) with your intended use. Availability depends on redistribution permissions.
