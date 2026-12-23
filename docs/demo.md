@@ -2,6 +2,20 @@
 
 [Project](../README.md) · [Storefront](../demo/app.py) · [Scoring](../grocery/inference.py) · [Evaluation protocol](methodology.md)
 
+## Choose a demo
+
+| Goal | Entry point | What runs |
+| --- | --- | --- |
+| Explore a shopping session without installing anything | [Offline explorer](#build-a-session) | 584 recorded inputs with local filtering |
+| See how many recommendations to show | [Ranking comparison](#compare-rankers) | Public rank counts and optional live scoring for both methods |
+| Browse products and update a session | [Streamlit storefront](#setup) | Five reference sessions on a public checkout or live predictions with the catalog and weights |
+
+### Original storefront
+
+I built a Streamlit storefront for the thesis (section 4.3.12, pp. 53–57). A shopper could inspect a product, add it to the session and see the ranked list update. The app kept a recent history and mapped external product codes to model IDs. The current [storefront](../demo/app.py) tracks IDs directly. It uses metadata to display products and ranks the full catalog again after a session change.
+
+For example, the two bars in [example 3](#recorded-sessions) map to IDs 4945 and 5109. The session encoder pools their representations, the price branch adjusts the scores and the ranker places caramel almond bars (6739) first. That is the actual next product in this example.
+
 ## Build a session
 
 [Download the session explorer](https://github.com/Lacdayne/multimodal-session-based-recommendation/raw/main/demo/explorer.html) and open it in a browser. If GitHub shows the [source](../demo/explorer.html), select **Download raw file**. The page works offline and requires no installation.
@@ -33,9 +47,23 @@ With a public checkout, Streamlit displays the same five recorded sessions. The 
 
 With the local assets below, Streamlit loads the trained model. View a product for a one-item preview or add items to extend the session. The model ranks 8,844 candidates and returns raw scores. The UI displays the highest-scoring products. These scores are specific to the current session and have no probability interpretation.
 
+## Compare rankers
+
+After [setup](#setup), run the following command from the project root.
+
+```bash
+python -m streamlit run demo/comparison.py
+```
+
+This [companion app](../demo/comparison.py) uses the [published counts](../results/checks/basket.csv) on a clean checkout. Move the slider from three slots to ten, then switch to **Each distinct pattern once**. The metrics update with every change. The [analysis](../results/checks/README.md) explains how the weighting changes the comparison.
+
+If all seven [verified input files](../results/checks/inputs.sha256) are present, an opt-in control also enables live CPU inference. Enter product IDs in order, such as `4945 5109`. The app scores this input with the cached demo and a co-occurrence table built from training sessions. It compares the two lists without needing product photos or display metadata. The test file is checked for consistency with the archived evaluation inputs. No test labels enter the scoring rules.
+
+Restart the process if the local assets change. The cache uses the [fixed CPU catalog](#cpu-inference). Timing measurements below refer only to the scoring call.
+
 ## Recorded sessions
 
-I ran the archived demo checkpoint on CPU and recorded the ranked product IDs. The target represents the held-out product. Both interfaces include repeat purchases by default, just as offline evaluation does.
+I ran the archived demo checkpoint on CPU and recorded the ranked product IDs. The target represents the held-out product. Both interfaces allow repeated items by default, as in offline evaluation.
 
 | Prefix | Target | Full catalog, first five IDs | Rank with repeats | Rank hiding repeats |
 | --- | ---: | --- | ---: | ---: |
